@@ -7,14 +7,7 @@ import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
+import javax.swing.*;
 
 import domain.Empleado;
 import domain.EstadoHabitacion;
@@ -79,6 +72,7 @@ public class VentanaPrincipal extends JFrame {
         JButton btnCheckInOut = new JButton("Check-in / Check-out");
         JButton btnFacturacion = new JButton("Facturación");
         JButton btnEmpleados = new JButton("Empleados");
+        JButton btnServicios = new JButton("Servicios extra");
         JButton btnCerrarSesion = new JButton("Cerrar sesión");
 
         panelBotones.add(btnHabitaciones);
@@ -87,12 +81,12 @@ public class VentanaPrincipal extends JFrame {
         panelBotones.add(btnCheckInOut);
         panelBotones.add(btnFacturacion);
         panelBotones.add(btnEmpleados);
+        panelBotones.add(btnServicios);
         panelBotones.add(btnCerrarSesion);
 
         add(panelArriba, BorderLayout.NORTH);
         add(panelBotones, BorderLayout.CENTER);
 
-        // Pasar las habitaciones, incidencias, reservas y empleado
         btnHabitaciones.addActionListener(e -> new PanelHabitaciones(
                 hotel.getHabitaciones(),
                 hotel.getIncidencias(),
@@ -110,15 +104,18 @@ public class VentanaPrincipal extends JFrame {
         btnCheckInOut.addActionListener(e -> new VentanaCheckInOut(
                 hotel.getReservas()).setVisible(true));
 
-        btnFacturacion.addActionListener(e ->
-                new VentanaFacturacion().setVisible(true));
+        btnFacturacion.addActionListener(e -> new VentanaFacturacion(
+                hotel.getReservas()).setVisible(true));
+
+        btnServicios.addActionListener(e -> new VentanaServiciosExtra(
+                hotel.getReservas()).setVisible(true));
 
         btnEmpleados.addActionListener(e ->
                 new VentanaEmpleados(hotel.getEmpleados(), empleado));
 
         btnCerrarSesion.addActionListener(e -> cerrarSesion());
 
-        // Permisos según el tipo de empleado
+        // Permisos según el rol
         btnEmpleados.setEnabled(
                 empleado.tienePermiso(TipoEmpleado.GERENCIA));
 
@@ -173,11 +170,9 @@ public class VentanaPrincipal extends JFrame {
             while (!Thread.currentThread().isInterrupted()) {
 
                 try {
-
                     Thread.sleep(2000);
 
                 } catch (InterruptedException e) {
-
                     return;
                 }
 
@@ -208,6 +203,7 @@ public class VentanaPrincipal extends JFrame {
             }
 
             dispose();
+
             new VentanaLogin(hotel);
         }
     }
@@ -216,8 +212,7 @@ public class VentanaPrincipal extends JFrame {
 
         int opcion = JOptionPane.showConfirmDialog(this,
                 "¿Quieres salir de la aplicación?",
-                "Salir",
-                JOptionPane.YES_NO_OPTION);
+                "Salir", JOptionPane.YES_NO_OPTION);
 
         if (opcion == JOptionPane.YES_OPTION) {
             System.exit(0);
