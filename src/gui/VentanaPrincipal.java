@@ -7,14 +7,7 @@ import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
+import javax.swing.*;
 
 import domain.Empleado;
 import domain.EstadoHabitacion;
@@ -23,125 +16,206 @@ import domain.TipoEmpleado;
 
 public class VentanaPrincipal extends JFrame {
 
-	private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
-	private Hotel hotel;
-	private JLabel lblDisponibles = new JLabel("", SwingConstants.CENTER);
-	private JLabel lblOcupadas = new JLabel("", SwingConstants.CENTER);
-	private JLabel lblReservadas = new JLabel("", SwingConstants.CENTER);
-	private JLabel lblOtras = new JLabel("", SwingConstants.CENTER);
-	private Thread hiloResumen;
+    private Hotel hotel;
 
-	public VentanaPrincipal(Hotel hotel, Empleado empleado) {
-		this.hotel = hotel;
+    private JLabel lblDisponibles = new JLabel("", SwingConstants.CENTER);
+    private JLabel lblOcupadas = new JLabel("", SwingConstants.CENTER);
+    private JLabel lblReservadas = new JLabel("", SwingConstants.CENTER);
+    private JLabel lblOtras = new JLabel("", SwingConstants.CENTER);
 
-		setTitle("Gestión Hotel - Menú principal");
-		setSize(620, 420);
-		setLocationRelativeTo(null);
-		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+    private Thread hiloResumen;
 
-		JLabel lblBienvenida = new JLabel("Bienvenido/a, " + empleado.getNombre() + " (" + empleado.getTipo() + ")", SwingConstants.CENTER);
-		lblBienvenida.setFont(new Font("Arial", Font.BOLD, 18));
-		lblBienvenida.setBorder(BorderFactory.createEmptyBorder(15, 0, 10, 0));
+    public VentanaPrincipal(Hotel hotel, Empleado empleado) {
 
-		JPanel panelResumen = new JPanel(new GridLayout(1, 4, 10, 10));
-		panelResumen.setBorder(BorderFactory.createTitledBorder("Resumen de habitaciones"));
-		panelResumen.add(lblDisponibles);
-		panelResumen.add(lblOcupadas);
-		panelResumen.add(lblReservadas);
-		panelResumen.add(lblOtras);
+        this.hotel = hotel;
 
-		JPanel panelArriba = new JPanel(new BorderLayout());
-		panelArriba.add(lblBienvenida, BorderLayout.NORTH);
-		panelArriba.add(panelResumen, BorderLayout.CENTER);
+        setTitle("Gestión Hotel - Menú principal");
+        setSize(620, 420);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
-		JPanel panelBotones = new JPanel(new GridLayout(0, 3, 10, 10)); // 0 filas = las que hagan falta
-		panelBotones.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-		JButton btnHabitaciones = new JButton("Habitaciones");
-		JButton btnClientes = new JButton("Clientes");
-		JButton btnReservas = new JButton("Reservas");
-		JButton btnCheckInOut = new JButton("Check-in / Check-out");
-		JButton btnFacturacion = new JButton("Facturación");
-		JButton btnEmpleados = new JButton("Empleados");
-		JButton btnCerrarSesion = new JButton("Cerrar sesión");
-		panelBotones.add(btnHabitaciones);
-		panelBotones.add(btnClientes);
-		panelBotones.add(btnReservas);
-		panelBotones.add(btnCheckInOut);
-		panelBotones.add(btnFacturacion);
-		panelBotones.add(btnEmpleados);
-		panelBotones.add(btnCerrarSesion);
+        JLabel lblBienvenida = new JLabel(
+                "Bienvenido/a, " + empleado.getNombre()
+                + " (" + empleado.getTipo() + ")",
+                SwingConstants.CENTER);
 
-		add(panelArriba, BorderLayout.NORTH);
-		add(panelBotones, BorderLayout.CENTER);
+        lblBienvenida.setFont(new Font("Arial", Font.BOLD, 18));
 
-		btnHabitaciones.addActionListener(e -> new PanelHabitaciones(hotel.getHabitaciones(), hotel.getIncidencias()).setVisible(true));
-		btnClientes.addActionListener(e -> new VentanaClientes(hotel.getClientes()).setVisible(true));
-		btnReservas.addActionListener(e -> new VentanaReservas(hotel.getClientes(), hotel.getHabitaciones(), hotel.getReservas()).setVisible(true));
-		btnCheckInOut.addActionListener(e -> new VentanaCheckInOut(hotel.getReservas()).setVisible(true));
-		btnFacturacion.addActionListener(e -> new VentanaFacturacion().setVisible(true));
-		btnEmpleados.addActionListener(e -> new VentanaEmpleados(hotel.getEmpleados(), empleado));
-		btnCerrarSesion.addActionListener(e -> cerrarSesion());
+        lblBienvenida.setBorder(
+                BorderFactory.createEmptyBorder(15, 0, 10, 0));
 
-		//PERMISOS SEGÚN EL ROL
-		btnEmpleados.setEnabled(empleado.tienePermiso(TipoEmpleado.GERENCIA));
+        JPanel panelResumen = new JPanel(new GridLayout(1, 4, 10, 10));
 
-		addWindowListener(new WindowAdapter() {
-			@Override
-			public void windowClosing(WindowEvent e) {
-				salir();
-			}
-		});
+        panelResumen.setBorder(
+                BorderFactory.createTitledBorder("Resumen de habitaciones"));
 
-		actualizarResumen();
-		iniciarHiloResumen();
-		setVisible(true);
-	}
+        panelResumen.add(lblDisponibles);
+        panelResumen.add(lblOcupadas);
+        panelResumen.add(lblReservadas);
+        panelResumen.add(lblOtras);
 
-	private void actualizarResumen() {
-		int disponibles = hotel.contarHabitaciones(EstadoHabitacion.DISPONIBLE);
-		int ocupadas = hotel.contarHabitaciones(EstadoHabitacion.OCUPADA);
-		int reservadas = hotel.contarHabitaciones(EstadoHabitacion.RESERVADA);
-		int otras = hotel.getHabitaciones().size() - disponibles - ocupadas - reservadas;
-		lblDisponibles.setText("<html><center>Disponibles<br><b>" + disponibles + "</b></center></html>");
-		lblOcupadas.setText("<html><center>Ocupadas<br><b>" + ocupadas + "</b></center></html>");
-		lblReservadas.setText("<html><center>Reservadas<br><b>" + reservadas + "</b></center></html>");
-		lblOtras.setText("<html><center>Limpieza / mant.<br><b>" + otras + "</b></center></html>");
-	}
+        JPanel panelArriba = new JPanel(new BorderLayout());
 
-	private void iniciarHiloResumen() {
-		hiloResumen = new Thread(() -> {
-			while (!Thread.currentThread().isInterrupted()) {
-				try {
-					Thread.sleep(2000);
-				} catch (InterruptedException e) {
-					return;
-				}
-				SwingUtilities.invokeLater(this::actualizarResumen);
-			}
-		});
-		hiloResumen.setDaemon(true);
-		hiloResumen.start();
-	}
+        panelArriba.add(lblBienvenida, BorderLayout.NORTH);
+        panelArriba.add(panelResumen, BorderLayout.CENTER);
 
-	private void cerrarSesion() {
-		int opcion = JOptionPane.showConfirmDialog(this, "¿Quieres cerrar sesión?", "Cerrar sesión", JOptionPane.YES_NO_OPTION);
-		if (opcion == JOptionPane.YES_OPTION) {
-			hiloResumen.interrupt();
-			for (Window w : Window.getWindows()) {
-				if (w != this) {
-					w.dispose();
-				}
-			}
-			dispose();
-			new VentanaLogin(hotel);
-		}
-	}
+        JPanel panelBotones = new JPanel(new GridLayout(0, 3, 10, 10));
 
-	private void salir() {
-		int opcion = JOptionPane.showConfirmDialog(this, "¿Quieres salir de la aplicación?", "Salir", JOptionPane.YES_NO_OPTION);
-		if (opcion == JOptionPane.YES_OPTION) {
-			System.exit(0);
-		}
-	}
+        panelBotones.setBorder(
+                BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JButton btnHabitaciones = new JButton("Habitaciones");
+        JButton btnClientes = new JButton("Clientes");
+        JButton btnReservas = new JButton("Reservas");
+        JButton btnCheckInOut = new JButton("Check-in / Check-out");
+        JButton btnFacturacion = new JButton("Facturación");
+        JButton btnEmpleados = new JButton("Empleados");
+        JButton btnServicios = new JButton("Servicios extra");
+        JButton btnCerrarSesion = new JButton("Cerrar sesión");
+
+        panelBotones.add(btnHabitaciones);
+        panelBotones.add(btnClientes);
+        panelBotones.add(btnReservas);
+        panelBotones.add(btnCheckInOut);
+        panelBotones.add(btnFacturacion);
+        panelBotones.add(btnEmpleados);
+        panelBotones.add(btnServicios);
+        panelBotones.add(btnCerrarSesion);
+
+        add(panelArriba, BorderLayout.NORTH);
+        add(panelBotones, BorderLayout.CENTER);
+
+        btnHabitaciones.addActionListener(e -> new PanelHabitaciones(
+                hotel.getHabitaciones(),
+                hotel.getIncidencias(),
+                hotel.getReservas(),
+                empleado).setVisible(true));
+
+        btnClientes.addActionListener(e -> new VentanaClientes(
+                hotel.getClientes()).setVisible(true));
+
+        btnReservas.addActionListener(e -> new VentanaReservas(
+                hotel.getClientes(),
+                hotel.getHabitaciones(),
+                hotel.getReservas()).setVisible(true));
+
+        btnCheckInOut.addActionListener(e -> new VentanaCheckInOut(
+                hotel.getReservas()).setVisible(true));
+
+        btnFacturacion.addActionListener(e -> new VentanaFacturacion(
+                hotel.getReservas()).setVisible(true));
+
+        btnServicios.addActionListener(e -> new VentanaServiciosExtra(
+                hotel.getReservas()).setVisible(true));
+
+        btnEmpleados.addActionListener(e ->
+                new VentanaEmpleados(hotel.getEmpleados(), empleado));
+
+        btnCerrarSesion.addActionListener(e -> cerrarSesion());
+
+        // Permisos según el rol
+        btnEmpleados.setEnabled(
+                empleado.tienePermiso(TipoEmpleado.GERENCIA));
+
+        addWindowListener(new WindowAdapter() {
+
+            @Override
+            public void windowClosing(WindowEvent e) {
+                salir();
+            }
+        });
+
+        actualizarResumen();
+        iniciarHiloResumen();
+        setVisible(true);
+    }
+
+    private void actualizarResumen() {
+
+        int disponibles =
+                hotel.contarHabitaciones(EstadoHabitacion.DISPONIBLE);
+
+        int ocupadas =
+                hotel.contarHabitaciones(EstadoHabitacion.OCUPADA);
+
+        int reservadas =
+                hotel.contarHabitaciones(EstadoHabitacion.RESERVADA);
+
+        int otras = hotel.getHabitaciones().size()
+                - disponibles - ocupadas - reservadas;
+
+        lblDisponibles.setText(
+                "<html><center>Disponibles<br><b>"
+                + disponibles + "</b></center></html>");
+
+        lblOcupadas.setText(
+                "<html><center>Ocupadas<br><b>"
+                + ocupadas + "</b></center></html>");
+
+        lblReservadas.setText(
+                "<html><center>Reservadas<br><b>"
+                + reservadas + "</b></center></html>");
+
+        lblOtras.setText(
+                "<html><center>Limpieza / mant.<br><b>"
+                + otras + "</b></center></html>");
+    }
+
+    private void iniciarHiloResumen() {
+
+        hiloResumen = new Thread(() -> {
+
+            while (!Thread.currentThread().isInterrupted()) {
+
+                try {
+                    Thread.sleep(2000);
+
+                } catch (InterruptedException e) {
+                    return;
+                }
+
+                SwingUtilities.invokeLater(this::actualizarResumen);
+            }
+        });
+
+        hiloResumen.setDaemon(true);
+        hiloResumen.start();
+    }
+
+    private void cerrarSesion() {
+
+        int opcion = JOptionPane.showConfirmDialog(this,
+                "¿Quieres cerrar sesión?",
+                "Cerrar sesión",
+                JOptionPane.YES_NO_OPTION);
+
+        if (opcion == JOptionPane.YES_OPTION) {
+
+            hiloResumen.interrupt();
+
+            for (Window w : Window.getWindows()) {
+
+                if (w != this) {
+                    w.dispose();
+                }
+            }
+
+            dispose();
+
+            new VentanaLogin(hotel);
+        }
+    }
+
+    private void salir() {
+
+        int opcion = JOptionPane.showConfirmDialog(this,
+                "¿Quieres salir de la aplicación?",
+                "Salir", JOptionPane.YES_NO_OPTION);
+
+        if (opcion == JOptionPane.YES_OPTION) {
+            System.exit(0);
+        }
+    }
 }

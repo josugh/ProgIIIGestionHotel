@@ -2,6 +2,8 @@ package domain;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Reserva {
 
@@ -13,6 +15,9 @@ public class Reserva {
     private int numeroHuespedes;
     private EstadoReserva estadoReserva;
 
+    // Facturación y servicios extra
+    private Factura factura;
+    private List<ConsumoHabitacion> consumos = new ArrayList<>();
 
     public Reserva(int idReserva, Cliente cliente,
                    Habitacion habitacion,
@@ -46,10 +51,7 @@ public class Reserva {
         this.estadoReserva = EstadoReserva.CONFIRMADA;
     }
 
-
-    // Validar fechas
-    private void validarFechas(LocalDate entrada,
-                              LocalDate salida) {
+    private void validarFechas(LocalDate entrada, LocalDate salida) {
 
         if (entrada == null || salida == null) {
             throw new IllegalArgumentException(
@@ -62,26 +64,18 @@ public class Reserva {
         }
     }
 
-    // Calcular número de noches
     public long calcularNoches() {
-
-        return ChronoUnit.DAYS.between(
-            fechaEntrada, fechaSalida);
+        return ChronoUnit.DAYS.between(fechaEntrada, fechaSalida);
     }
 
-    // Cancelar reserva
     public void cancelarReserva() {
-
         estadoReserva = EstadoReserva.CANCELADA;
     }
 
-    // Comprobar si está cancelada
     public boolean estaCancelada() {
-
         return estadoReserva == EstadoReserva.CANCELADA;
     }
 
-    // Modificar fechas
     public void modificarFechas(LocalDate nuevaEntrada,
                                 LocalDate nuevaSalida) {
 
@@ -91,7 +85,6 @@ public class Reserva {
         this.fechaSalida = nuevaSalida;
     }
 
-    // Modificar cliente
     public void modificarCliente(Cliente nuevoCliente) {
 
         if (nuevoCliente == null) {
@@ -102,7 +95,6 @@ public class Reserva {
         this.cliente = nuevoCliente;
     }
 
-    // Modificar habitación
     public void modificarHabitacion(Habitacion nuevaHabitacion) {
 
         if (nuevaHabitacion == null) {
@@ -129,7 +121,6 @@ public class Reserva {
             return false;
         }
 
-        // Comparamos la misma habitación
         if (this.habitacion != otraReserva.habitacion) {
             return false;
         }
@@ -138,6 +129,34 @@ public class Reserva {
             && fechaSalida.isAfter(otraReserva.fechaEntrada);
     }
 
+    // Generar la factura de la reserva
+    public Factura generarFactura() {
+
+        if (factura == null) {
+
+            double importeHabitacion =
+                    calcularNoches() * habitacion.getPrecioNoche();
+
+            double importeExtras = 0;
+
+            for (ConsumoHabitacion consumo : consumos) {
+                importeExtras += consumo.calcularSubtotal();
+            }
+
+            factura = new Factura(idReserva, this, LocalDate.now(),
+                    importeHabitacion, importeExtras, 0);
+        }
+
+        return factura;
+    }
+
+    public Factura getFactura() {
+        return factura;
+    }
+
+    public List<ConsumoHabitacion> getConsumos() {
+        return consumos;
+    }
 
     public int getIdReserva() {
         return idReserva;
@@ -190,10 +209,12 @@ public class Reserva {
     }
 
     public void setEstadoReserva(EstadoReserva estadoReserva) {
+
         if (estadoReserva == null) {
             throw new IllegalArgumentException(
                 "El estado de la reserva no puede estar vacío.");
         }
+
         this.estadoReserva = estadoReserva;
     }
 
