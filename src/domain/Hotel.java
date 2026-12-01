@@ -48,6 +48,36 @@ public class Hotel {
 		incidencias.add(new IncidenciasHabitacion(1, h202, "No funciona el aire acondicionado", hoy.minusDays(3), false));
 		incidencias.add(new IncidenciasHabitacion(2, h202, "Bombilla fundida en el baño", hoy.minusDays(40), true));
 	}
+	
+	public List<Habitacion> habitacionesLibres(LocalDate entrada, LocalDate salida) {
+		List<Habitacion> libres = new ArrayList<>();
+		for (Habitacion h : habitaciones) {
+			if (h.getEstado() != EstadoHabitacion.MANTENIMIENTO && estaLibre(h, entrada, salida)) {
+				libres.add(h);
+			}
+		}
+		return libres;
+	}
+
+	public boolean estaLibre(Habitacion h, LocalDate entrada, LocalDate salida) {
+		for (Reserva r : reservas) {
+			if (r.getHabitacion() == h && !r.estaCancelada()
+					&& entrada.isBefore(r.getFechaSalida()) && salida.isAfter(r.getFechaEntrada())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public boolean tieneReservasActivas(Habitacion h) {
+		for (Reserva r : reservas) {
+			if (r.getHabitacion() == h
+					&& (r.getEstadoReserva().esModificable() || r.getEstadoReserva() == EstadoReserva.EN_CURSO)) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	public Empleado iniciarSesion(String usuario, String password) {
 		for (Empleado e : empleados) {

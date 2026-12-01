@@ -1,7 +1,6 @@
 package gui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -32,20 +31,24 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
+import domain.Empleado;
 import domain.EstadoHabitacion;
-import domain.Hotel;
 import domain.Habitacion;
+import domain.Hotel;
 import domain.IncidenciasHabitacion;
+import domain.TipoEmpleado;
 import domain.TipoHabitacion;
 
 public class PanelHabitaciones extends JFrame {
 
 	private static final long serialVersionUID = 1L;
 
+	private Hotel hotel;
 	private List<Habitacion> habitaciones;
 	private List<Habitacion> visibles = new ArrayList<>();
 	private List<IncidenciasHabitacion> incidencias;
 	private int siguienteIdIncidencia = 1;
+	private boolean puedeGestionar;
 
 	private DefaultTableModel modelo;
 	private JTable tabla;
@@ -54,16 +57,14 @@ public class PanelHabitaciones extends JFrame {
 	private JLabel lblResumen;
 
 	public PanelHabitaciones() {
-		this(new Hotel());
+		this(new Hotel(), new Empleado(0, "Prueba", "prueba", "prueba", TipoEmpleado.GERENCIA));
 	}
 
-	private PanelHabitaciones(Hotel hotel) {
-		this(hotel.getHabitaciones(), hotel.getIncidencias());
-	}
-
-	public PanelHabitaciones(List<Habitacion> habitaciones, List<IncidenciasHabitacion> incidencias) {
-		this.habitaciones = habitaciones;
-		this.incidencias = incidencias;
+	public PanelHabitaciones(Hotel hotel, Empleado empleado) {
+		this.hotel = hotel;
+		this.habitaciones = hotel.getHabitaciones();
+		this.incidencias = hotel.getIncidencias();
+		this.puedeGestionar = empleado.tienePermiso(TipoEmpleado.ADMINISTRACION);
 		for (IncidenciasHabitacion inc : incidencias) {
 			siguienteIdIncidencia = Math.max(siguienteIdIncidencia, inc.getIdIncidencia() + 1);
 		}
@@ -84,7 +85,7 @@ public class PanelHabitaciones extends JFrame {
 		panelArriba.add(new JLabel("Estado:"));
 		panelArriba.add(cbEstado);
 
-		modelo = new DefaultTableModel(new String[] { "Número", "Planta", "Tipo", "Precio/noche", "Estado" }, 0) {
+		modelo = new DefaultTableModel(new String[] { "Número", "Planta", "Tipo", "Capacidad", "Precio/noche", "Estado" }, 0) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -92,7 +93,7 @@ public class PanelHabitaciones extends JFrame {
 				return false;
 			}
 		};
-		
+
 		tabla = new JTable(modelo);
 		tabla.setRowHeight(24);
 		tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -105,7 +106,7 @@ public class PanelHabitaciones extends JFrame {
 				Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 				setHorizontalAlignment(CENTER);
 				if (!isSelected) {
-					c.setBackground(colorEstado(visibles.get(row).getEstado()));
+					c.setBackground(Estilo.color(visibles.get(row).getEstado()));
 				}
 				return c;
 			}
@@ -126,6 +127,13 @@ public class PanelHabitaciones extends JFrame {
 		panelBotones.add(btnTarifas);
 		panelBotones.add(btnVerIncidencias);
 
+		for (JButton b : new JButton[] { btnAnadir, btnEditar, btnEliminar, btnTarifas }) {
+			b.setEnabled(puedeGestionar);
+			if (!puedeGestionar) {
+				b.setToolTipText("Solo Administración y Gerencia");
+			}
+		}
+
 		lblResumen = new JLabel();
 		lblResumen.setBorder(BorderFactory.createEmptyBorder(0, 8, 5, 8));
 
@@ -143,22 +151,26 @@ public class PanelHabitaciones extends JFrame {
 				cargarTabla();
 			}
 		});
-		
+
 		cbEstado.addActionListener(e -> cargarTabla());
 
 		tabla.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				if (e.getClickCount() == 2) {
-					editar();
+					if (puedeGestionar) {
+						editar();
+					} else {
+						verIncidencias();
+					}
 				}
 			}
 		});
-		
+
 		tabla.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyPressed(KeyEvent e) {
-				if (e.getKeyCode() == KeyEvent.VK_DELETE) {
+				if (e.getKeyCode() == KeyEvent.VK_DELETE && puedeGestionar) {
 					eliminar();
 				}
 			}
@@ -181,21 +193,6 @@ public class PanelHabitaciones extends JFrame {
 		cargarTabla();
 	}
 
-	private Color colorEstado(EstadoHabitacion estado) {
-		switch (estado) {
-		case DISPONIBLE:
-			return new Color(200, 240, 200);
-		case OCUPADA:
-			return new Color(250, 200, 200);
-		case RESERVADA:
-			return new Color(255, 235, 180);
-		case LIMPIEZA:
-			return new Color(200, 220, 250);
-		default:
-			return Color.LIGHT_GRAY;
-		}
-	}
-
 	private void cargarTabla() {
 		String texto = txtBuscar.getText().trim();
 		Object estado = cbEstado.getSelectedItem();
@@ -209,7 +206,7 @@ public class PanelHabitaciones extends JFrame {
 		}
 		modelo.setRowCount(0);
 		for (Habitacion h : visibles) {
-			modelo.addRow(new Object[] { h.getNumero(), h.getPlanta(), h.getTipo(), h.getPrecioNoche() + " €", h.getEstado() });
+			modelo.addRow(new Object[] { h.getNumero(), h.getPlanta(), h.getTipo(), h.getTipo().getCapacidad() + " pers.", Estilo.euros(h.getPrecioNoche()), h.getEstado() });
 		}
 		actualizarResumen();
 	}
@@ -229,19 +226,10 @@ public class PanelHabitaciones extends JFrame {
 	private Habitacion seleccionada() {
 		int fila = tabla.getSelectedRow();
 		if (fila == -1) {
-			JOptionPane.showMessageDialog(this, "Selecciona una habitación de la tabla", "Aviso", JOptionPane.WARNING_MESSAGE);
+			Estilo.aviso(this, "Selecciona una habitación de la tabla.");
 			return null;
 		}
 		return visibles.get(fila);
-	}
-
-	private Habitacion buscarPorNumero(int numero) {
-		for (Habitacion h : habitaciones) {
-			if (h.getNumero() == numero) {
-				return h;
-			}
-		}
-		return null;
 	}
 
 	private Habitacion formulario(Habitacion h) {
@@ -249,15 +237,14 @@ public class PanelHabitaciones extends JFrame {
 		JTextField txtPlanta = new JTextField(h == null ? "" : String.valueOf(h.getPlanta()));
 		JComboBox<TipoHabitacion> cbTipo = new JComboBox<>(TipoHabitacion.values());
 		JTextField txtPrecio = new JTextField(h == null ? "" : String.valueOf(h.getPrecioNoche()));
-		JComboBox<EstadoHabitacion> cbEst = new JComboBox<>(EstadoHabitacion.values());
 		if (h != null) {
 			txtNumero.setEditable(false);
 			cbTipo.setSelectedItem(h.getTipo());
-			cbEst.setSelectedItem(h.getEstado());
 		}
 
-		Object[] campos = { "Número:", txtNumero, "Planta:", txtPlanta, "Tipo:", cbTipo, "Precio por noche:", txtPrecio, "Estado:", cbEst };
-		int opcion = JOptionPane.showConfirmDialog(this, campos, "Datos de la habitación", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+		Object[] campos = { "Número:", txtNumero, "Planta:", txtPlanta, "Tipo:", cbTipo, "Precio por noche:", txtPrecio,
+				"El estado lo cambian las reservas, el check-in/out y las incidencias." };
+		int opcion = JOptionPane.showConfirmDialog(this, campos, h == null ? "Nueva habitación" : "Editar habitación " + h.getNumero(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 		if (opcion != JOptionPane.OK_OPTION) {
 			return null;
 		}
@@ -270,18 +257,18 @@ public class PanelHabitaciones extends JFrame {
 			planta = Integer.parseInt(txtPlanta.getText().trim());
 			precio = Double.parseDouble(txtPrecio.getText().trim().replace(",", "."));
 		} catch (NumberFormatException e) {
-			JOptionPane.showMessageDialog(this, "Número, planta y precio tienen que ser números", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Número, planta y precio tienen que ser números.");
 			return null;
 		}
 		if (numero <= 0 || planta < 0 || precio <= 0) {
-			JOptionPane.showMessageDialog(this, "Los valores tienen que ser positivos", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "El número y el precio deben ser mayores que 0 y la planta no puede ser negativa.");
 			return null;
 		}
-		if (h == null && buscarPorNumero(numero) != null) {
-			JOptionPane.showMessageDialog(this, "Ya existe la habitación " + numero, "Error", JOptionPane.ERROR_MESSAGE);
+		if (h == null && hotel.buscarHabitacion(numero) != null) {
+			Estilo.error(this, "Ya existe la habitación " + numero + ".");
 			return null;
 		}
-		return new Habitacion(numero, planta, (TipoHabitacion) cbTipo.getSelectedItem(), precio, (EstadoHabitacion) cbEst.getSelectedItem());
+		return new Habitacion(numero, planta, (TipoHabitacion) cbTipo.getSelectedItem(), precio, h == null ? EstadoHabitacion.DISPONIBLE : h.getEstado());
 	}
 
 	private void anadir() {
@@ -304,7 +291,6 @@ public class PanelHabitaciones extends JFrame {
 		h.setPlanta(datos.getPlanta());
 		h.setTipo(datos.getTipo());
 		h.actualizarPrecio(datos.getPrecioNoche());
-		h.cambiarEstado(datos.getEstado());
 		cargarTabla();
 	}
 
@@ -313,12 +299,11 @@ public class PanelHabitaciones extends JFrame {
 		if (h == null) {
 			return;
 		}
-		if (h.getEstado() == EstadoHabitacion.OCUPADA) {
-			JOptionPane.showMessageDialog(this, "No se puede eliminar una habitación ocupada", "Error", JOptionPane.ERROR_MESSAGE);
+		if (hotel.tieneReservasActivas(h)) {
+			Estilo.error(this, "La habitación " + h.getNumero() + " tiene reservas activas y no se puede eliminar.");
 			return;
 		}
-		int opcion = JOptionPane.showConfirmDialog(this, "¿Eliminar la habitación " + h.getNumero() + " y sus incidencias?", "Confirmar", JOptionPane.YES_NO_OPTION);
-		if (opcion == JOptionPane.YES_OPTION) {
+		if (Estilo.confirmar(this, "¿Eliminar la habitación " + h.getNumero() + " y sus incidencias?")) {
 			incidencias.removeIf(inc -> inc.getHabitacion() == h);
 			habitaciones.remove(h);
 			cargarTabla();
@@ -337,11 +322,11 @@ public class PanelHabitaciones extends JFrame {
 		try {
 			precio = Double.parseDouble(txtPrecio.getText().trim().replace(",", "."));
 		} catch (NumberFormatException e) {
-			JOptionPane.showMessageDialog(this, "El precio tiene que ser un número", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "El precio tiene que ser un número.");
 			return;
 		}
 		if (precio <= 0) {
-			JOptionPane.showMessageDialog(this, "El precio tiene que ser mayor que 0", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "El precio tiene que ser mayor que 0.");
 			return;
 		}
 		TipoHabitacion tipo = (TipoHabitacion) cbTipo.getSelectedItem();
@@ -353,7 +338,7 @@ public class PanelHabitaciones extends JFrame {
 			}
 		}
 		cargarTabla();
-		JOptionPane.showMessageDialog(this, "Se ha cambiado el precio de " + cambiadas + " habitaciones " + tipo);
+		Estilo.info(this, "Se ha cambiado el precio de " + cambiadas + " habitaciones de tipo " + tipo + ".");
 	}
 
 	public static void iniciarLimpieza(Habitacion h) {
@@ -384,11 +369,19 @@ public class PanelHabitaciones extends JFrame {
 			return;
 		}
 		if (h.getEstado() == EstadoHabitacion.OCUPADA) {
-			JOptionPane.showMessageDialog(this, "No se puede poner en mantenimiento una habitación ocupada", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "No se puede poner en mantenimiento una habitación ocupada.");
+			return;
+		}
+		if (h.getEstado() == EstadoHabitacion.RESERVADA
+				&& !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
 			return;
 		}
 		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);
-		if (texto == null || texto.trim().isEmpty()) {
+		if (texto == null) {
+			return;
+		}
+		if (texto.trim().isEmpty()) {
+			Estilo.error(this, "La descripción no puede estar vacía.");
 			return;
 		}
 		IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
@@ -409,7 +402,7 @@ public class PanelHabitaciones extends JFrame {
 			}
 		}
 		if (lista.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "La habitación " + h.getNumero() + " no tiene incidencias");
+			Estilo.info(this, "La habitación " + h.getNumero() + " no tiene incidencias.");
 			return;
 		}
 		JList<IncidenciasHabitacion> jlist = new JList<>(lista.toArray(new IncidenciasHabitacion[0]));
@@ -421,7 +414,7 @@ public class PanelHabitaciones extends JFrame {
 		}
 		IncidenciasHabitacion inc = jlist.getSelectedValue();
 		if (inc == null || inc.isResuelta()) {
-			JOptionPane.showMessageDialog(this, "Selecciona una incidencia pendiente", "Aviso", JOptionPane.WARNING_MESSAGE);
+			Estilo.aviso(this, "Selecciona una incidencia pendiente.");
 			return;
 		}
 		inc.resolver();
@@ -429,6 +422,9 @@ public class PanelHabitaciones extends JFrame {
 			if (!otra.isResuelta()) {
 				h.cambiarEstado(EstadoHabitacion.MANTENIMIENTO);
 			}
+		}
+		if (h.getEstado() == EstadoHabitacion.DISPONIBLE && hotel.tieneReservasActivas(h)) {
+			h.cambiarEstado(EstadoHabitacion.RESERVADA);
 		}
 		cargarTabla();
 	}

@@ -72,7 +72,7 @@ public class VentanaPrincipal extends JFrame {
 		add(panelArriba, BorderLayout.NORTH);
 		add(panelBotones, BorderLayout.CENTER);
 
-		btnHabitaciones.addActionListener(e -> new PanelHabitaciones(hotel.getHabitaciones(), hotel.getIncidencias()).setVisible(true));
+		btnHabitaciones.addActionListener(e -> new PanelHabitaciones(hotel, empleado).setVisible(true));
 		btnClientes.addActionListener(e -> new VentanaClientes(hotel.getClientes()).setVisible(true));
 		btnReservas.addActionListener(e -> new VentanaReservas(hotel.getClientes(), hotel.getHabitaciones(), hotel.getReservas()).setVisible(true));
 		btnCheckInOut.addActionListener(e -> new VentanaCheckInOut(hotel.getReservas()).setVisible(true));
