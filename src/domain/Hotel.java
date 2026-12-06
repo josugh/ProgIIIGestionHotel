@@ -71,8 +71,9 @@ public class Hotel {
 
 	public boolean tieneReservasActivas(Habitacion h) {
 		for (Reserva r : reservas) {
+			EstadoReserva estado = r.getEstadoReserva();
 			if (r.getHabitacion() == h
-					&& (r.getEstadoReserva().esModificable() || r.getEstadoReserva() == EstadoReserva.EN_CURSO)) {
+					&& (estado == EstadoReserva.PENDIENTE || estado == EstadoReserva.CONFIRMADA || estado == EstadoReserva.EN_CURSO)) {
 				return true;
 			}
 		}

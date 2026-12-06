@@ -3,17 +3,26 @@ package gui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.time.LocalDate;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
+import domain.ConsumoHabitacion;
 import domain.Factura;
+import domain.Hotel;
+import domain.Reserva;
 
 public class VentanaFacturacion extends JFrame {
 
     private static final long serialVersionUID = 1L;
+
+    private List<Reserva> reservas;
+
+    private JComboBox<Reserva> cbReserva;
 
     private JTable tablaReservas;
     private JTable tablaExtras;
@@ -23,23 +32,27 @@ public class VentanaFacturacion extends JFrame {
     private DefaultTableModel modeloExtras;
     private DefaultTableModel modeloResumen;
 
-    // Componentes para el hilo
-    private JProgressBar barraProgreso;
     private JButton btnCalcular;
+    private JButton btnGuardar;
+    private JButton btnExportar;
 
-    // Constructor
     public VentanaFacturacion() {
-        setTitle("Gestion Hotel - Facturacion");
+        this(new Hotel().getReservas());
+    }
+
+    public VentanaFacturacion(List<Reserva> reservas) {
+
+        this.reservas = reservas;
+
+        setTitle("Gestión Hotel - Facturación");
         setSize(750, 550);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         crearVentana();
-        cargarDatosPrueba();
-        calcularFactura();
+        cargarReservas();
     }
 
-    // Creamos la ventana con las tres tablas
     private void crearVentana() {
 
         JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
@@ -49,17 +62,24 @@ public class VentanaFacturacion extends JFrame {
 
         setContentPane(panelPrincipal);
 
+        // Selección de la reserva
+        JPanel panelSuperior = new JPanel(new FlowLayout());
+
+        cbReserva = new JComboBox<>();
+
+        panelSuperior.add(new JLabel("Reserva:"));
+        panelSuperior.add(cbReserva);
+
+        panelPrincipal.add(panelSuperior, BorderLayout.NORTH);
+
         JPanel panelTablas = new JPanel(new GridLayout(3, 1, 10, 10));
 
-        // TABLA 1: Datos de la reserva
-        String[] columnasReservas = {
-                "Reserva", "Cliente", "Habitacion",
-                "Noches", "Precio/noche"
-        };
-
-        modeloReservas = new DefaultTableModel(columnasReservas, 0) {
-
-            private static final long serialVersionUID = 1L;
+        // Tabla de reservas
+        modeloReservas = new DefaultTableModel(
+                new String[] {
+                    "Reserva", "Cliente", "Habitación",
+                    "Noches", "Precio/noche"
+                }, 0) {
 
             @Override
             public boolean isCellEditable(int fila, int columna) {
@@ -76,14 +96,11 @@ public class VentanaFacturacion extends JFrame {
 
         panelTablas.add(scrollReservas);
 
-        // TABLA 2: Servicios extra
-        String[] columnasExtras = {
-                "Servicio", "Cantidad", "Precio unitario", "Subtotal"
-        };
-
-        modeloExtras = new DefaultTableModel(columnasExtras, 0) {
-
-            private static final long serialVersionUID = 1L;
+        // Tabla de servicios extra
+        modeloExtras = new DefaultTableModel(
+                new String[] {
+                    "Servicio", "Cantidad", "Precio unitario", "Subtotal"
+                }, 0) {
 
             @Override
             public boolean isCellEditable(int fila, int columna) {
@@ -100,16 +117,12 @@ public class VentanaFacturacion extends JFrame {
 
         panelTablas.add(scrollExtras);
 
-        // TABLA 3: Resumen de la factura
-        String[] columnasResumen = {"Concepto", "Importe"};
-
-        modeloResumen = new DefaultTableModel(columnasResumen, 0) {
-
-            private static final long serialVersionUID = 1L;
+        // Resumen de la factura
+        modeloResumen = new DefaultTableModel(
+                new String[] {"Concepto", "Importe"}, 0) {
 
             @Override
             public boolean isCellEditable(int fila, int columna) {
-                // Solo se puede modificar el descuento
                 return fila == 2 && columna == 1;
             }
         };
@@ -125,213 +138,246 @@ public class VentanaFacturacion extends JFrame {
 
         panelPrincipal.add(panelTablas, BorderLayout.CENTER);
 
-        // BOTONES
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 
         btnCalcular = new JButton("Calcular factura");
-        JButton btnGuardar = new JButton("Guardar factura");
-        JButton btnExportar = new JButton("Exportar TXT");
-
-        // Estos botones los programaremos mas adelante
-        btnGuardar.setEnabled(false);
-        btnExportar.setEnabled(false);
+        btnGuardar = new JButton("Guardar factura");
+        btnExportar = new JButton("Exportar TXT");
 
         panelBotones.add(btnCalcular);
         panelBotones.add(btnGuardar);
         panelBotones.add(btnExportar);
 
-        // BARRA DE PROGRESO
-        barraProgreso = new JProgressBar(0, 100);
-        barraProgreso.setStringPainted(true);
-        barraProgreso.setVisible(false);
+        panelPrincipal.add(panelBotones, BorderLayout.SOUTH);
 
-        // Panel inferior para la barra y los botones
-        JPanel panelInferior = new JPanel(new BorderLayout(5, 5));
-
-        panelInferior.add(barraProgreso, BorderLayout.NORTH);
-        panelInferior.add(panelBotones, BorderLayout.SOUTH);
-
-        panelPrincipal.add(panelInferior, BorderLayout.SOUTH);
-
-        // Evento del boton calcular
+        cbReserva.addActionListener(e -> mostrarFactura());
         btnCalcular.addActionListener(e -> calcularFactura());
+        btnGuardar.addActionListener(e -> guardarFactura());
+        btnExportar.addActionListener(e -> exportarFactura());
     }
 
-    // Cargamos datos de prueba
-    private void cargarDatosPrueba() {
+    private void cargarReservas() {
 
-        modeloReservas.addRow(new Object[]{
-                "1001", "Juan Garcia", "203", 3, 90.0
-        });
+        cbReserva.removeAllItems();
 
-        modeloExtras.addRow(new Object[]{
-                "Desayuno", 2, 12.50, 25.00
-        });
+        for (Reserva r : reservas) {
 
-        modeloExtras.addRow(new Object[]{
-                "Aparcamiento", 1, 15.00, 15.00
-        });
-
-        modeloResumen.addRow(new Object[]{"Habitacion", ""});
-        modeloResumen.addRow(new Object[]{"Servicios extra", ""});
-        modeloResumen.addRow(new Object[]{"Descuento (%)", "0"});
-        modeloResumen.addRow(new Object[]{"TOTAL", ""});
-    }
-
-    // Calculamos el precio final de la factura
-    private void calcularFactura() {
-
-        // Guardamos el descuento si lo estamos editando
-        if (tablaResumen.isEditing()) {
-            if (!tablaResumen.getCellEditor().stopCellEditing()) {
-                return;
+            if (r.getFactura() != null) {
+                cbReserva.addItem(r);
             }
         }
 
-        // Obtenemos las noches y el precio
-        int noches = ((Number)
-                modeloReservas.getValueAt(0, 3)).intValue();
+        mostrarFactura();
+    }
 
-        double precioNoche = ((Number)
-                modeloReservas.getValueAt(0, 4)).doubleValue();
+    private Factura obtenerFactura() {
 
-        double importeHabitacion = noches * precioNoche;
+        Reserva reserva = (Reserva) cbReserva.getSelectedItem();
 
-        // Sumamos los servicios extra
-        double importeExtras = 0;
-
-        for (int i = 0; i < modeloExtras.getRowCount(); i++) {
-
-            double subtotal = ((Number)
-                    modeloExtras.getValueAt(i, 3)).doubleValue();
-
-            importeExtras += subtotal;
+        if (reserva == null) {
+            return null;
         }
 
-        // Obtenemos el descuento de la tabla
-        double descuento;
+        return reserva.getFactura();
+    }
+
+    private void mostrarFactura() {
+
+        modeloReservas.setRowCount(0);
+        modeloExtras.setRowCount(0);
+        modeloResumen.setRowCount(0);
+
+        Reserva reserva = (Reserva) cbReserva.getSelectedItem();
+
+        Factura factura = obtenerFactura();
+
+        boolean disponible = factura != null;
+
+        btnCalcular.setEnabled(disponible);
+        btnGuardar.setEnabled(disponible);
+        btnExportar.setEnabled(disponible);
+
+        if (factura == null) {
+            return;
+        }
+
+        modeloReservas.addRow(new Object[] {
+                reserva.getIdReserva(),
+                reserva.getCliente().mostrarInformacion(),
+                reserva.getHabitacion().getNumero(),
+                reserva.calcularNoches(),
+                factura.getImporteHabitacion() / reserva.calcularNoches()
+        });
+
+        for (ConsumoHabitacion c : reserva.getConsumos()) {
+
+            modeloExtras.addRow(new Object[] {
+                    c.getServicio().getNombre(),
+                    c.getCantidad(),
+                    formatoEuros(c.getServicio().getPrecio()),
+                    formatoEuros(c.calcularSubtotal())
+            });
+        }
+
+        modeloResumen.addRow(new Object[] {
+                "Habitación",
+                formatoEuros(factura.getImporteHabitacion())
+        });
+
+        modeloResumen.addRow(new Object[] {
+                "Servicios extra",
+                formatoEuros(factura.getImporteExtras())
+        });
+
+        modeloResumen.addRow(new Object[] {
+                "Descuento (%)",
+                factura.getDescuento()
+        });
+
+        modeloResumen.addRow(new Object[] {
+                "TOTAL",
+                formatoEuros(factura.getTotal())
+        });
+
+        modeloResumen.addRow(new Object[] {
+                "Pagada",
+                factura.isPagada() ? "Sí" : "No"
+        });
+    }
+
+    private Double obtenerDescuento() {
+
+        if (tablaResumen.isEditing()) {
+
+            if (!tablaResumen.getCellEditor().stopCellEditing()) {
+                return null;
+            }
+        }
 
         try {
-            String textoDescuento = modeloResumen
-                    .getValueAt(2, 1).toString()
-                    .replace(",", ".");
 
-            descuento = Double.parseDouble(textoDescuento);
+            double descuento = Double.parseDouble(
+                    modeloResumen.getValueAt(2, 1)
+                    .toString().replace(",", "."));
+
+            if (!Double.isFinite(descuento)
+                    || descuento < 0 || descuento > 100) {
+
+                throw new NumberFormatException();
+            }
+
+            return descuento;
 
         } catch (NumberFormatException e) {
 
             JOptionPane.showMessageDialog(this,
-                    "El descuento debe ser un numero.");
-            return;
-        }
-
-        // Comprobamos que el descuento sea correcto
-        if (!Double.isFinite(descuento)
-                || descuento < 0 || descuento > 100) {
-
-            JOptionPane.showMessageDialog(this,
                     "El descuento debe estar entre 0 y 100.");
-            return;
-        }
 
-        // Calculamos el total
-        Factura factura = new Factura(1, null, LocalDate.now(),
-                importeHabitacion, importeExtras, descuento);
-
-        double total = factura.getTotal();
-
-        // Mostramos la habitacion y los extras
-        modeloResumen.setValueAt(
-                formatoEuros(importeHabitacion), 0, 1);
-
-        modeloResumen.setValueAt(
-                formatoEuros(importeExtras), 1, 1);
-
-        // Solo usamos el hilo si hay descuento
-        if (descuento > 0) {
-
-            modeloResumen.setValueAt("Calculando...", 3, 1);
-            calcularConHilo(total);
-
-        } else {
-
-            barraProgreso.setVisible(false);
-            modeloResumen.setValueAt(formatoEuros(total), 3, 1);
+            return null;
         }
     }
 
-    // Hilo para simular el calculo del descuento
-    private void calcularConHilo(double total) {
+    private void calcularFactura() {
 
-        // Preparamos la barra
-        barraProgreso.setValue(0);
-        barraProgreso.setString("Calculando descuento...");
-        barraProgreso.setVisible(true);
+        Factura factura = obtenerFactura();
 
-        // Desactivamos el boton mientras trabaja el hilo
-        btnCalcular.setEnabled(false);
+        if (factura == null) {
+            return;
+        }
 
-        Thread hilo = new Thread(() -> {
+        Double descuento = obtenerDescuento();
 
-            try {
+        if (descuento == null) {
+            return;
+        }
 
-                // Vamos aumentando la barra de 20 en 20
-                for (int i = 20; i <= 100; i += 20) {
+        double subtotal = factura.getImporteHabitacion()
+                + factura.getImporteExtras();
 
-                    Thread.sleep(400);
+        double total = subtotal - subtotal * descuento / 100;
 
-                    int progreso = i;
+        modeloResumen.setValueAt(formatoEuros(total), 3, 1);
+    }
 
-                    SwingUtilities.invokeLater(() -> {
-                        barraProgreso.setValue(progreso);
-                    });
+    private void guardarFactura() {
+
+        Factura factura = obtenerFactura();
+
+        if (factura == null) {
+            return;
+        }
+
+        Double descuento = obtenerDescuento();
+
+        if (descuento == null) {
+            return;
+        }
+
+        factura.aplicarDescuento(descuento);
+
+        mostrarFactura();
+
+        JOptionPane.showMessageDialog(this,
+                "Factura guardada correctamente.");
+    }
+
+    private void exportarFactura() {
+
+        Factura factura = obtenerFactura();
+
+        if (factura == null) {
+            return;
+        }
+
+        JFileChooser selector = new JFileChooser();
+
+        selector.setSelectedFile(new java.io.File(
+                "Factura_" + factura.getIdFactura() + ".txt"));
+
+        if (selector.showSaveDialog(this)
+                == JFileChooser.APPROVE_OPTION) {
+
+            try (FileWriter escritor =
+                    new FileWriter(selector.getSelectedFile())) {
+
+                Reserva r = factura.getReserva();
+
+                escritor.write(factura.generarTextoFactura());
+
+                escritor.write("\nCliente: "
+                        + r.getCliente().mostrarInformacion());
+
+                escritor.write("\nHabitación: "
+                        + r.getHabitacion().getNumero());
+
+                escritor.write("\nEntrada: " + r.getFechaEntrada());
+                escritor.write("\nSalida: " + r.getFechaSalida());
+                escritor.write("\nNoches: " + r.calcularNoches());
+
+                for (ConsumoHabitacion c : r.getConsumos()) {
+                    escritor.write("\n" + c.toString());
                 }
 
-            } catch (InterruptedException e) {
+                JOptionPane.showMessageDialog(this,
+                        "Factura exportada correctamente.");
 
-                Thread.currentThread().interrupt();
+            } catch (IOException e) {
 
-                SwingUtilities.invokeLater(() -> {
-                    barraProgreso.setString("Calculo interrumpido");
-                    modeloResumen.setValueAt("No calculado", 3, 1);
-                    btnCalcular.setEnabled(true);
-                });
-
-                return;
+                JOptionPane.showMessageDialog(this,
+                        "Error al exportar la factura.");
             }
-
-            // termina el hilo y se muestra el resultado
-            SwingUtilities.invokeLater(() -> {
-
-                modeloResumen.setValueAt(
-                        formatoEuros(total), 3, 1);
-
-                barraProgreso.setValue(100);
-                barraProgreso.setString("Descuento aplicado");
-
-                btnCalcular.setEnabled(true);
-            });
-
-        });
-
-        hilo.start();
+        }
     }
-    
-    
+
     private String formatoEuros(double cantidad) {
 
         return String.format(
                 Locale.forLanguageTag("es-ES"), "%.2f €", cantidad);
     }
 
-    // MAIN 
     public static void main(String[] args) {
 
-        SwingUtilities.invokeLater(() -> {
-
-            VentanaFacturacion ventana = new VentanaFacturacion();
-
-            ventana.setVisible(true);
-        });
+        SwingUtilities.invokeLater(() ->
+                new VentanaFacturacion().setVisible(true));
     }
 }

@@ -7,18 +7,12 @@ import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
+import javax.swing.*;
 
 import domain.Empleado;
 import domain.EstadoHabitacion;
 import domain.Hotel;
+import domain.TipoEmpleado;
 
 public class VentanaPrincipal extends JFrame {
 

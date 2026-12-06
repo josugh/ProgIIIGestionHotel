@@ -40,6 +40,7 @@ import db.GestorBDHabitaciones;
 import domain.AsignacionHabitaciones;
 import domain.BusquedaHabitaciones;
 import domain.Empleado;
+import domain.Empleado;
 import domain.EstadoHabitacion;
 import domain.Habitacion;
 import domain.Hotel;
@@ -79,9 +80,11 @@ public class PanelHabitaciones extends JFrame {
 		this.puedeGestionar = empleado.tienePermiso(TipoEmpleado.ADMINISTRACION);
 		this.gestorBD = new GestorBDHabitaciones();
 		gestorBD.cargarEn(hotel);
+    
 		for (IncidenciasHabitacion inc : incidencias) {
 			siguienteIdIncidencia = Math.max(siguienteIdIncidencia, inc.getIdIncidencia() + 1);
 		}
+    
 		setTitle("Habitaciones");
 		setSize(960, 560);
 		setLocationRelativeTo(null);
@@ -398,19 +401,19 @@ public class PanelHabitaciones extends JFrame {
 			Estilo.aviso(this, "La habitación " + h.getNumero() + " se está limpiando. Espera a que termine.");
 			return;
 		}
-		if (h.getEstado() == EstadoHabitacion.RESERVADA
-				&& !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
+		if (h.getEstado() == EstadoHabitacion.RESERVADA && !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
 			return;
 		}
-		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);
-		if (texto == null) {
+		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);	
+    if (texto == null) {
 			return;
-		}
-		if (texto.trim().isEmpty()) {
+		}		
+    if (texto.trim().isEmpty()) {
 			Estilo.error(this, "La descripción no puede estar vacía.");
 			return;
 		}
-		IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
+		
+    IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
 		inc.abrir();
 		incidencias.add(inc);
 		gestorBD.insertarIncidencia(inc);

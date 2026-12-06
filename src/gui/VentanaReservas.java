@@ -7,22 +7,13 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextField;
-import javax.swing.RowFilter;
-import javax.swing.SwingUtilities;
+import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
 import domain.Cliente;
 import domain.EstadoHabitacion;
+import domain.EstadoReserva;
 import domain.Habitacion;
 import domain.Hotel;
 import domain.Reserva;
@@ -31,7 +22,6 @@ public class VentanaReservas extends JFrame {
 
     private static final long serialVersionUID = 1L;
 
-    // ATRIBUTOS
     private List<Cliente> clientes;
     private List<Habitacion> habitaciones;
     private List<Reserva> reservas;
@@ -42,15 +32,6 @@ public class VentanaReservas extends JFrame {
 
     private JTextField txtBuscar;
 
-    private JButton btnCrear;
-    private JButton btnModificar;
-    private JButton btnCancelar;
-    private JButton btnBuscar;
-    private JButton btnMostrarTodos;
-
-    private int siguienteId = 1;
-
-    // CONSTRUCTOR PRINCIPAL
     public VentanaReservas(List<Cliente> clientes,
                            List<Habitacion> habitaciones,
                            List<Reserva> reservas) {
@@ -58,11 +39,6 @@ public class VentanaReservas extends JFrame {
         this.clientes = clientes;
         this.habitaciones = habitaciones;
         this.reservas = reservas;
-
-        for (Reserva r : reservas) {
-            siguienteId = Math.max(
-                siguienteId, r.getIdReserva() + 1);
-        }
 
         setTitle("Gestión de Reservas");
         setSize(1050, 550);
@@ -73,25 +49,23 @@ public class VentanaReservas extends JFrame {
         mostrarReservas();
     }
 
-    // CONSTRUCTOR PARA PROBAR LA VENTANA
     public VentanaReservas() {
         this(new Hotel());
     }
 
     private VentanaReservas(Hotel hotel) {
-        this(hotel.getClientes(), hotel.getHabitaciones(), hotel.getReservas());
+        this(hotel.getClientes(), hotel.getHabitaciones(),
+                hotel.getReservas());
     }
 
-    // INICIALIZAR COMPONENTES
     private void inicializarComponentes() {
 
         setLayout(new BorderLayout());
 
-        // TABLA
         String[] columnas = {
-            "ID", "Cliente", "Habitación",
-            "Entrada", "Salida", "Huéspedes",
-            "Noches", "Estado"
+                "ID", "Cliente", "Habitación",
+                "Entrada", "Salida", "Huéspedes",
+                "Noches", "Estado"
         };
 
         modeloTabla = new DefaultTableModel(columnas, 0) {
@@ -107,36 +81,34 @@ public class VentanaReservas extends JFrame {
         tablaReservas = new JTable(modeloTabla);
         tablaReservas.setRowHeight(25);
         tablaReservas.setSelectionMode(
-            javax.swing.ListSelectionModel.SINGLE_SELECTION
-        );
+                ListSelectionModel.SINGLE_SELECTION);
 
         ordenador = new TableRowSorter<>(modeloTabla);
         tablaReservas.setRowSorter(ordenador);
 
-        add(new JScrollPane(tablaReservas),
-            BorderLayout.CENTER);
+        add(new JScrollPane(tablaReservas), BorderLayout.CENTER);
 
-        // PANEL DE BÚSQUEDA
+        // Panel de búsqueda
         JPanel panelBusqueda = new JPanel(new FlowLayout());
 
-        panelBusqueda.add(new JLabel("Buscar reserva:"));
-
         txtBuscar = new JTextField(20);
-        btnBuscar = new JButton("Buscar");
-        btnMostrarTodos = new JButton("Mostrar todos");
 
+        JButton btnBuscar = new JButton("Buscar");
+        JButton btnMostrarTodos = new JButton("Mostrar todos");
+
+        panelBusqueda.add(new JLabel("Buscar reserva:"));
         panelBusqueda.add(txtBuscar);
         panelBusqueda.add(btnBuscar);
         panelBusqueda.add(btnMostrarTodos);
 
         add(panelBusqueda, BorderLayout.NORTH);
 
-        // PANEL DE BOTONES
+        // Panel de botones
         JPanel panelBotones = new JPanel(new FlowLayout());
 
-        btnCrear = new JButton("Crear reserva");
-        btnModificar = new JButton("Modificar");
-        btnCancelar = new JButton("Cancelar reserva");
+        JButton btnCrear = new JButton("Crear reserva");
+        JButton btnModificar = new JButton("Modificar");
+        JButton btnCancelar = new JButton("Cancelar reserva");
 
         panelBotones.add(btnCrear);
         panelBotones.add(btnModificar);
@@ -144,7 +116,6 @@ public class VentanaReservas extends JFrame {
 
         add(panelBotones, BorderLayout.SOUTH);
 
-        // EVENTOS
         btnCrear.addActionListener(e -> crearReserva());
         btnModificar.addActionListener(e -> modificarReserva());
         btnCancelar.addActionListener(e -> cancelarReserva());
@@ -157,45 +128,46 @@ public class VentanaReservas extends JFrame {
 
         txtBuscar.addActionListener(e -> buscarReserva());
 
-        // DOBLE CLIC PARA MODIFICAR
         tablaReservas.addMouseListener(
-            new java.awt.event.MouseAdapter() {
+                new java.awt.event.MouseAdapter() {
 
-                @Override
-                public void mouseClicked(
-                        java.awt.event.MouseEvent e) {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
 
-                    if (e.getClickCount() == 2) {
-                        modificarReserva();
-                    }
+                if (e.getClickCount() == 2) {
+                    modificarReserva();
                 }
             }
-        );
+        });
+
+        addWindowListener(new java.awt.event.WindowAdapter() {
+
+            @Override
+            public void windowActivated(java.awt.event.WindowEvent e) {
+                mostrarReservas();
+            }
+        });
     }
 
-    // MOSTRAR RESERVAS
     public void mostrarReservas() {
 
         modeloTabla.setRowCount(0);
 
-        for (Reserva reserva : reservas) {
+        for (Reserva r : reservas) {
 
-            Object[] fila = {
-                reserva.getIdReserva(),
-                reserva.getCliente().mostrarInformacion(),
-                nombreHabitacion(reserva.getHabitacion()),
-                reserva.getFechaEntrada(),
-                reserva.getFechaSalida(),
-                reserva.getNumeroHuespedes(),
-                reserva.calcularNoches(),
-                reserva.getEstadoReserva()
-            };
-
-            modeloTabla.addRow(fila);
+            modeloTabla.addRow(new Object[] {
+                    r.getIdReserva(),
+                    r.getCliente().mostrarInformacion(),
+                    nombreHabitacion(r.getHabitacion()),
+                    r.getFechaEntrada(),
+                    r.getFechaSalida(),
+                    r.getNumeroHuespedes(),
+                    r.calcularNoches(),
+                    r.getEstadoReserva()
+            });
         }
     }
 
-    // NOMBRE DE HABITACIÓN
     private String nombreHabitacion(Habitacion habitacion) {
 
         if (habitacion != null && habitaciones.contains(habitacion)) {
@@ -205,80 +177,59 @@ public class VentanaReservas extends JFrame {
         return "Habitación no encontrada";
     }
 
-    // FORMULARIO DE RESERVA
     private Reserva formularioReserva(Reserva existente) {
 
         if (clientes.isEmpty() || habitaciones.isEmpty()) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Debe haber clientes y habitaciones registrados.",
-                "Aviso",
-                JOptionPane.WARNING_MESSAGE
-            );
+            JOptionPane.showMessageDialog(this,
+                    "Debe haber clientes y habitaciones registrados.");
 
             return null;
         }
 
-        JComboBox<String> comboClientes =
-            new JComboBox<>();
+        JComboBox<String> comboClientes = new JComboBox<>();
 
         for (Cliente c : clientes) {
+
             comboClientes.addItem(
-                c.getIdCliente() + " - " + c.mostrarInformacion()
-            );
+                    c.getIdCliente() + " - " + c.mostrarInformacion());
         }
 
-        JComboBox<String> comboHabitaciones =
-            new JComboBox<>();
+        JComboBox<String> comboHabitaciones = new JComboBox<>();
 
-        for (int i = 0; i < habitaciones.size(); i++) {
+        for (Habitacion h : habitaciones) {
+
             comboHabitaciones.addItem(
-                    "Habitación " + habitaciones.get(i).getNumero()
-                    + " (" + habitaciones.get(i).getTipo() + ")"
-             );
+                    "Habitación " + h.getNumero()
+                    + " (" + h.getTipo() + ")");
         }
 
         JTextField txtEntrada = new JTextField(10);
         JTextField txtSalida = new JTextField(10);
         JTextField txtHuespedes = new JTextField(5);
 
-        // RELLENAR DATOS SI SE MODIFICA
         if (existente != null) {
 
             comboClientes.setSelectedIndex(
-                clientes.indexOf(existente.getCliente())
-            );
+                    clientes.indexOf(existente.getCliente()));
 
             comboHabitaciones.setSelectedIndex(
-                habitaciones.indexOf(existente.getHabitacion())
-            );
+                    habitaciones.indexOf(existente.getHabitacion()));
 
-            txtEntrada.setText(
-                existente.getFechaEntrada().toString()
-            );
-
-            txtSalida.setText(
-                existente.getFechaSalida().toString()
-            );
+            txtEntrada.setText(existente.getFechaEntrada().toString());
+            txtSalida.setText(existente.getFechaSalida().toString());
 
             txtHuespedes.setText(
-                String.valueOf(existente.getNumeroHuespedes())
-            );
+                    String.valueOf(existente.getNumeroHuespedes()));
+
         } else {
 
             txtEntrada.setText(LocalDate.now().toString());
-
-            txtSalida.setText(
-                LocalDate.now().plusDays(1).toString()
-            );
-
+            txtSalida.setText(LocalDate.now().plusDays(1).toString());
             txtHuespedes.setText("1");
         }
 
-        JPanel panel = new JPanel(
-            new GridLayout(5, 2, 5, 5)
-        );
+        JPanel panel = new JPanel(new GridLayout(5, 2, 5, 5));
 
         panel.add(new JLabel("Cliente:"));
         panel.add(comboClientes);
@@ -297,14 +248,11 @@ public class VentanaReservas extends JFrame {
 
         while (true) {
 
-            int opcion = JOptionPane.showConfirmDialog(
-                this,
-                panel,
-                existente == null
-                    ? "Nueva reserva" : "Modificar reserva",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-            );
+            int opcion = JOptionPane.showConfirmDialog(this, panel,
+                    existente == null
+                            ? "Nueva reserva" : "Modificar reserva",
+                    JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE);
 
             if (opcion != JOptionPane.OK_OPTION) {
                 return null;
@@ -313,106 +261,94 @@ public class VentanaReservas extends JFrame {
             try {
 
                 Cliente cliente = clientes.get(
-                    comboClientes.getSelectedIndex()
-                );
+                        comboClientes.getSelectedIndex());
 
                 Habitacion habitacion = habitaciones.get(
-                    comboHabitaciones.getSelectedIndex()
-                );
+                        comboHabitaciones.getSelectedIndex());
 
-                LocalDate entrada = LocalDate.parse(
-                    txtEntrada.getText().trim()
-                );
+                LocalDate entrada =
+                        LocalDate.parse(txtEntrada.getText().trim());
 
-                LocalDate salida = LocalDate.parse(
-                    txtSalida.getText().trim()
-                );
+                LocalDate salida =
+                        LocalDate.parse(txtSalida.getText().trim());
 
-                int huespedes = Integer.parseInt(
-                    txtHuespedes.getText().trim()
-                );
+                int huespedes =
+                        Integer.parseInt(txtHuespedes.getText().trim());
+
+                if (entrada.isBefore(LocalDate.now())) {
+                    throw new IllegalArgumentException(
+                            "La entrada no puede ser anterior a hoy.");
+                }
 
                 if (!salida.isAfter(entrada)) {
                     throw new IllegalArgumentException(
-                        "La salida debe ser posterior a la entrada."
-                    );
+                            "La salida debe ser posterior a la entrada.");
                 }
 
-                if (huespedes <= 0) {
+                if (huespedes <= 0 || huespedes > 10) {
                     throw new IllegalArgumentException(
-                        "El número de huéspedes debe ser positivo."
-                    );
+                            "Introduce entre 1 y 10 huéspedes.");
+                }
+
+                if (habitacion.getEstado()
+                        == EstadoHabitacion.MANTENIMIENTO) {
+
+                    throw new IllegalArgumentException(
+                            "La habitación está en mantenimiento.");
+                }
+
+                if (habitacion.getEstado() == EstadoHabitacion.LIMPIEZA
+                        && entrada.equals(LocalDate.now())) {
+
+                    throw new IllegalArgumentException(
+                            "La habitación está en limpieza.");
                 }
 
                 int id = existente == null
-                    ? siguienteId
-                    : existente.getIdReserva();
+                        ? obtenerSiguienteId()
+                        : existente.getIdReserva();
 
-                Reserva nueva = new Reserva(
-                    id, cliente, habitacion,
-                    entrada, salida, huespedes
-                );
-                
-                if (habitacion.getEstado() == EstadoHabitacion.MANTENIMIENTO) {
+                Reserva nueva = new Reserva(id, cliente, habitacion,
+                        entrada, salida, huespedes);
 
-                    JOptionPane.showMessageDialog(
-                        this,
-                        "La habitación " + habitacion.getNumero()
-                        + " está en mantenimiento y no se puede reservar.",
-                        "No disponible",
-                        JOptionPane.WARNING_MESSAGE
-                    );
+                if (!comprobarDisponibilidad(nueva, existente, 0)) {
 
-                    continue;
-                }
-
-                if (!comprobarDisponibilidad(nueva, existente)) {
-
-                    JOptionPane.showMessageDialog(
-                        this,
-                        "La habitación ya está reservada "
-                        + "para esas fechas.",
-                        "No disponible",
-                        JOptionPane.WARNING_MESSAGE
-                    );
-
-                    continue;
+                    throw new IllegalArgumentException(
+                            "La habitación no está disponible "
+                            + "para esas fechas.");
                 }
 
                 return nueva;
 
-            } catch (DateTimeParseException ex) {
+            } catch (DateTimeParseException e) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Introduce las fechas con formato AAAA-MM-DD.",
-                    "Error de fecha",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(this,
+                        "Introduce las fechas con formato AAAA-MM-DD.");
 
-            } catch (NumberFormatException ex) {
+            } catch (NumberFormatException e) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "El número de huéspedes debe ser un entero.",
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(this,
+                        "El número de huéspedes debe ser un entero.");
 
-            } catch (IllegalArgumentException
-                     | IndexOutOfBoundsException ex) {
+            } catch (IllegalArgumentException e) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    ex.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(this, e.getMessage(),
+                        "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
-    // CREAR RESERVA
+    private int obtenerSiguienteId() {
+
+        int id = 1;
+
+        for (Reserva r : reservas) {
+            id = Math.max(id, r.getIdReserva() + 1);
+        }
+
+        return id;
+    }
+
     public void crearReserva() {
 
         Reserva nueva = formularioReserva(null);
@@ -422,21 +358,15 @@ public class VentanaReservas extends JFrame {
         }
 
         reservas.add(nueva);
-        siguienteId++;
 
-        if (nueva.getHabitacion().estaDisponible()) {
-            nueva.getHabitacion().cambiarEstado(EstadoHabitacion.RESERVADA);
-        }
+        actualizarEstadoHabitacion(nueva.getHabitacion());
 
         mostrarReservas();
 
-        JOptionPane.showMessageDialog(
-            this,
-            "Reserva creada correctamente."
-        );
+        JOptionPane.showMessageDialog(this,
+                "Reserva creada correctamente.");
     }
 
-    // MODIFICAR RESERVA
     public void modificarReserva() {
 
         Reserva original = obtenerReservaSeleccionada();
@@ -445,43 +375,41 @@ public class VentanaReservas extends JFrame {
             return;
         }
 
-        if (original.estaCancelada()) {
+        // Solo se modifican reservas pendientes o confirmadas
+        if (!sePuedeModificar(original)) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "No se puede modificar una reserva cancelada."
-            );
+            JOptionPane.showMessageDialog(this,
+                    "No se puede modificar una reserva "
+                    + "cancelada, finalizada o en curso.");
 
             return;
         }
 
         Reserva nueva = formularioReserva(original);
 
-        if (nueva == null) {
+        if (nueva == null || !sePuedeModificar(original)) {
             return;
         }
+
+        Habitacion anterior = original.getHabitacion();
 
         original.modificarCliente(nueva.getCliente());
         original.modificarHabitacion(nueva.getHabitacion());
 
         original.modificarFechas(
-            nueva.getFechaEntrada(),
-            nueva.getFechaSalida()
-        );
+                nueva.getFechaEntrada(), nueva.getFechaSalida());
 
-        original.setNumeroHuespedes(
-            nueva.getNumeroHuespedes()
-        );
+        original.setNumeroHuespedes(nueva.getNumeroHuespedes());
+
+        actualizarEstadoHabitacion(anterior);
+        actualizarEstadoHabitacion(original.getHabitacion());
 
         mostrarReservas();
 
-        JOptionPane.showMessageDialog(
-            this,
-            "Reserva modificada correctamente."
-        );
+        JOptionPane.showMessageDialog(this,
+                "Reserva modificada correctamente.");
     }
 
-    // CANCELAR RESERVA
     public void cancelarReserva() {
 
         Reserva reserva = obtenerReservaSeleccionada();
@@ -490,116 +418,144 @@ public class VentanaReservas extends JFrame {
             return;
         }
 
-        if (reserva.estaCancelada()) {
+        if (!sePuedeModificar(reserva)) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Esta reserva ya está cancelada."
-            );
+            JOptionPane.showMessageDialog(this,
+                    "Esta reserva no se puede cancelar.");
 
             return;
         }
 
-        int opcion = JOptionPane.showConfirmDialog(
-            this,
-            "¿Quieres cancelar la reserva "
-            + reserva.getIdReserva() + "?",
-            "Confirmar cancelación",
-            JOptionPane.YES_NO_OPTION
-        );
+        int opcion = JOptionPane.showConfirmDialog(this,
+                "¿Quieres cancelar la reserva "
+                + reserva.getIdReserva() + "?",
+                "Confirmar cancelación",
+                JOptionPane.YES_NO_OPTION);
 
-        if (opcion == JOptionPane.YES_OPTION) {
+        if (opcion == JOptionPane.YES_OPTION
+                && sePuedeModificar(reserva)) {
 
             reserva.cancelarReserva();
 
-            if (reserva.getHabitacion().getEstado() == EstadoHabitacion.RESERVADA) {
-                reserva.getHabitacion().cambiarEstado(EstadoHabitacion.DISPONIBLE);
-            }
-            
+            actualizarEstadoHabitacion(reserva.getHabitacion());
+
             mostrarReservas();
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Reserva cancelada correctamente."
-            );
+            JOptionPane.showMessageDialog(this,
+                    "Reserva cancelada correctamente.");
         }
     }
 
-    // COMPROBAR DISPONIBILIDAD
+    private boolean sePuedeModificar(Reserva r) {
+
+        return r.getEstadoReserva() == EstadoReserva.PENDIENTE
+                || r.getEstadoReserva() == EstadoReserva.CONFIRMADA;
+    }
+
+    // Método recursivo para comprobar la disponibilidad
     private boolean comprobarDisponibilidad(
-            Reserva nueva, Reserva original) {
+            Reserva nueva, Reserva original, int posicion) {
 
-        for (Reserva existente : reservas) {
+        // Caso base: hemos recorrido todas las reservas
+        if (posicion >= reservas.size()) {
+            return true;
+        }
 
-            if (existente == original) {
-                continue;
-            }
+        Reserva existente = reservas.get(posicion);
 
-            if (nueva.seSolapaCon(existente)) {
-                return false;
+        if (existente != original
+                && existente.getEstadoReserva() != EstadoReserva.FINALIZADA
+                && nueva.seSolapaCon(existente)) {
+
+            return false;
+        }
+
+        // Llamada recursiva
+        return comprobarDisponibilidad(
+                nueva, original, posicion + 1);
+    }
+
+    // Actualizar el estado según las reservas asociadas
+    private void actualizarEstadoHabitacion(Habitacion h) {
+
+        if (h.getEstado() == EstadoHabitacion.MANTENIMIENTO
+                || h.getEstado() == EstadoHabitacion.LIMPIEZA) {
+
+            return;
+        }
+
+        boolean reservada = false;
+
+        for (Reserva r : reservas) {
+
+            if (r.getHabitacion() == h) {
+
+                if (r.getEstadoReserva() == EstadoReserva.EN_CURSO) {
+
+                    h.cambiarEstado(EstadoHabitacion.OCUPADA);
+                    return;
+                }
+
+                if (r.getEstadoReserva() == EstadoReserva.CONFIRMADA
+                        || r.getEstadoReserva() == EstadoReserva.PENDIENTE) {
+
+                    reservada = true;
+                }
             }
         }
 
-        return true;
+        if (reservada) {
+            h.cambiarEstado(EstadoHabitacion.RESERVADA);
+        } else {
+            h.cambiarEstado(EstadoHabitacion.DISPONIBLE);
+        }
     }
 
-    // BUSCAR RESERVA
     public void buscarReserva() {
 
         String texto = txtBuscar.getText().trim();
 
         if (texto.isEmpty()) {
-            ordenador.setRowFilter(null);
-            return;
-        }
 
-        ordenador.setRowFilter(
-            RowFilter.regexFilter(
-                "(?i)" + java.util.regex.Pattern.quote(texto),
-                0, 1, 2, 3, 4, 7
-            )
-        );
+            ordenador.setRowFilter(null);
+
+        } else {
+
+            ordenador.setRowFilter(RowFilter.regexFilter(
+                    "(?i)" + java.util.regex.Pattern.quote(texto),
+                    0, 1, 2, 3, 4, 7));
+        }
     }
 
-    // OBTENER RESERVA SELECCIONADA
     private Reserva obtenerReservaSeleccionada() {
 
-        int filaVista = tablaReservas.getSelectedRow();
+        int fila = tablaReservas.getSelectedRow();
 
-        if (filaVista == -1) {
+        if (fila == -1) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Selecciona primero una reserva.",
-                "Aviso",
-                JOptionPane.WARNING_MESSAGE
-            );
+            JOptionPane.showMessageDialog(this,
+                    "Selecciona primero una reserva.");
 
             return null;
         }
 
-        int filaModelo =
-            tablaReservas.convertRowIndexToModel(filaVista);
+        int filaModelo = tablaReservas.convertRowIndexToModel(fila);
 
-        int id = (int) modeloTabla.getValueAt(
-            filaModelo, 0
-        );
+        int id = (int) modeloTabla.getValueAt(filaModelo, 0);
 
-        for (Reserva reserva : reservas) {
+        for (Reserva r : reservas) {
 
-            if (reserva.getIdReserva() == id) {
-                return reserva;
+            if (r.getIdReserva() == id) {
+                return r;
             }
         }
 
         return null;
     }
 
-    // MAIN PARA PROBAR LA VENTANA
     public static void main(String[] args) {
 
-        SwingUtilities.invokeLater(() -> {
-            new VentanaReservas().setVisible(true);
-        });
+        SwingUtilities.invokeLater(() ->
+                new VentanaReservas().setVisible(true));
     }
 }
