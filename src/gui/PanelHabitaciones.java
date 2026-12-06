@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.awt.Window;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -37,8 +36,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
+import db.GestorBDHabitaciones;
 import domain.AsignacionHabitaciones;
-import domain.BusquedaRecursivaHabitaciones;
+import domain.BusquedaHabitaciones;
+import domain.Empleado;
 import domain.Empleado;
 import domain.EstadoHabitacion;
 import domain.Habitacion;
@@ -52,7 +53,7 @@ public class PanelHabitaciones extends JFrame {
 	private static final long serialVersionUID = 1L;
 
 	private static final String CARPETA_EXPORTACION = "exportaciones";
-
+	private GestorBDHabitaciones gestorBD;
 	private Hotel hotel;
 	private List<Habitacion> habitaciones;
 	private List<Habitacion> visibles = new ArrayList<>();
@@ -77,9 +78,13 @@ public class PanelHabitaciones extends JFrame {
 		this.habitaciones = hotel.getHabitaciones();
 		this.incidencias = hotel.getIncidencias();
 		this.puedeGestionar = empleado.tienePermiso(TipoEmpleado.ADMINISTRACION);
+		this.gestorBD = new GestorBDHabitaciones();
+		gestorBD.cargarEn(hotel);
+    
 		for (IncidenciasHabitacion inc : incidencias) {
 			siguienteIdIncidencia = Math.max(siguienteIdIncidencia, inc.getIdIncidencia() + 1);
 		}
+    
 		setTitle("Habitaciones");
 		setSize(960, 560);
 		setLocationRelativeTo(null);
@@ -210,9 +215,18 @@ public class PanelHabitaciones extends JFrame {
 			@Override
 			public void windowActivated(WindowEvent e) {
 				cargarTabla();
+				gestorBD.guardarEstados(habitaciones);
 			}
 		});
 
+		if (!gestorBD.isDisponible()) {
+			SwingUtilities.invokeLater(() -> Estilo.aviso(this, "No se ha podido conectar con la base de datos. Los cambios no se guardarán."));
+		}
+
+		cargarTabla();
+	}
+
+	public void actualizar() {
 		cargarTabla();
 	}
 
@@ -289,7 +303,7 @@ public class PanelHabitaciones extends JFrame {
 			Estilo.error(this, "El número y el precio deben ser mayores que 0 y la planta no puede ser negativa.");
 			return null;
 		}
-		if (h == null && BusquedaRecursivaHabitaciones.buscarPorNumero(habitaciones, numero) != null) {
+		if (h == null && BusquedaHabitaciones.buscarPorNumero(habitaciones, numero) != null) {
 			Estilo.error(this, "Ya existe la habitación " + numero + ".");
 			return null;
 		}
@@ -300,6 +314,7 @@ public class PanelHabitaciones extends JFrame {
 		Habitacion nueva = formulario(null);
 		if (nueva != null) {
 			habitaciones.add(nueva);
+			gestorBD.insertarHabitacion(nueva);
 			cargarTabla();
 		}
 	}
@@ -316,6 +331,7 @@ public class PanelHabitaciones extends JFrame {
 		h.setPlanta(datos.getPlanta());
 		h.setTipo(datos.getTipo());
 		h.actualizarPrecio(datos.getPrecioNoche());
+		gestorBD.modificarHabitacion(h);
 		cargarTabla();
 	}
 
@@ -331,6 +347,7 @@ public class PanelHabitaciones extends JFrame {
 		if (Estilo.confirmar(this, "¿Eliminar la habitación " + h.getNumero() + " y sus incidencias?")) {
 			incidencias.removeIf(inc -> inc.getHabitacion() == h);
 			habitaciones.remove(h);
+			gestorBD.borrarHabitacion(h);
 			cargarTabla();
 		}
 	}
@@ -362,30 +379,13 @@ public class PanelHabitaciones extends JFrame {
 				cambiadas++;
 			}
 		}
+		gestorBD.actualizarPrecioPorTipo(tipo, precio);
 		cargarTabla();
 		Estilo.info(this, "Se ha cambiado el precio de " + cambiadas + " habitaciones de tipo " + tipo + ".");
 	}
 
 	public static void iniciarLimpieza(Habitacion h) {
-		Thread hilo = new Thread(() -> {
-			try {
-				Thread.sleep(10000);
-			} catch (InterruptedException e) {
-				return;
-			}
-			SwingUtilities.invokeLater(() -> {
-				if (h.getEstado() == EstadoHabitacion.LIMPIEZA) {
-					h.cambiarEstado(EstadoHabitacion.DISPONIBLE);
-				}
-				for (Window w : Window.getWindows()) {
-					if (w instanceof PanelHabitaciones && w.isShowing()) {
-						((PanelHabitaciones) w).cargarTabla();
-					}
-				}
-			});
-		});
-		hilo.setDaemon(true);
-		hilo.start();
+		HiloLimpieza.iniciar(h);
 	}
 
 	private void nuevaIncidencia() {
@@ -397,21 +397,27 @@ public class PanelHabitaciones extends JFrame {
 			Estilo.error(this, "No se puede poner en mantenimiento una habitación ocupada.");
 			return;
 		}
-		if (h.getEstado() == EstadoHabitacion.RESERVADA
-				&& !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
+		if (HiloLimpieza.estaEnLimpieza(h)) {
+			Estilo.aviso(this, "La habitación " + h.getNumero() + " se está limpiando. Espera a que termine.");
 			return;
 		}
-		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);
-		if (texto == null) {
+		if (h.getEstado() == EstadoHabitacion.RESERVADA && !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
 			return;
 		}
-		if (texto.trim().isEmpty()) {
+		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);	
+    if (texto == null) {
+			return;
+		}		
+    if (texto.trim().isEmpty()) {
 			Estilo.error(this, "La descripción no puede estar vacía.");
 			return;
 		}
-		IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
+		
+    IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
 		inc.abrir();
 		incidencias.add(inc);
+		gestorBD.insertarIncidencia(inc);
+		gestorBD.modificarHabitacion(h);
 		cargarTabla();
 	}
 
@@ -451,6 +457,8 @@ public class PanelHabitaciones extends JFrame {
 		if (h.getEstado() == EstadoHabitacion.DISPONIBLE && hotel.tieneReservasActivas(h)) {
 			h.cambiarEstado(EstadoHabitacion.RESERVADA);
 		}
+		gestorBD.resolverIncidencia(inc);
+		gestorBD.modificarHabitacion(h);
 		cargarTabla();
 	}
 
