@@ -1,15 +1,19 @@
 package main;
 
-import javax.swing.SwingUtilities;
-
-import domain.Hotel;
-import gui.VentanaLogin;
+import hilos.HiloCargaDatos;
+import hilos.HiloInicioAplicacion;
 
 public class MainProject {
 
-	public static void main(String[] args) {
-		Hotel hotel = new Hotel();
-		SwingUtilities.invokeLater(() -> new VentanaLogin(hotel));
-	}
+    public static void main(String[] args) {
 
+        HiloCargaDatos hiloCarga = new HiloCargaDatos();
+
+        HiloInicioAplicacion hiloInicio =
+                new HiloInicioAplicacion(hiloCarga);
+
+        hiloCarga.start();
+
+        hiloInicio.start();
+    }
 }

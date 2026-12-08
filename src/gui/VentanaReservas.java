@@ -3,6 +3,7 @@ package gui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -10,6 +11,8 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
+
+import db.ReservaDAO;
 
 import domain.Cliente;
 import domain.EstadoHabitacion;
@@ -149,6 +152,7 @@ public class VentanaReservas extends JFrame {
         });
     }
 
+    // Mostrar todas las reservas en la tabla
     public void mostrarReservas() {
 
         modeloTabla.setRowCount(0);
@@ -177,6 +181,7 @@ public class VentanaReservas extends JFrame {
         return "Habitación no encontrada";
     }
 
+    // Formulario para crear o modificar una reserva
     private Reserva formularioReserva(Reserva existente) {
 
         if (clientes.isEmpty() || habitaciones.isEmpty()) {
@@ -338,6 +343,7 @@ public class VentanaReservas extends JFrame {
         }
     }
 
+    // Obtener el siguiente identificador
     private int obtenerSiguienteId() {
 
         int id = 1;
@@ -349,6 +355,7 @@ public class VentanaReservas extends JFrame {
         return id;
     }
 
+    // Crear una reserva y guardarla en la base de datos
     public void crearReserva() {
 
         Reserva nueva = formularioReserva(null);
@@ -357,16 +364,28 @@ public class VentanaReservas extends JFrame {
             return;
         }
 
-        reservas.add(nueva);
+        try {
 
-        actualizarEstadoHabitacion(nueva.getHabitacion());
+            ReservaDAO.insertarReserva(nueva);
 
-        mostrarReservas();
+            reservas.add(nueva);
 
-        JOptionPane.showMessageDialog(this,
-                "Reserva creada correctamente.");
+            actualizarEstadoHabitacion(nueva.getHabitacion());
+
+            mostrarReservas();
+
+            JOptionPane.showMessageDialog(this,
+                    "Reserva creada correctamente.");
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(this,
+                    "Error al guardar la reserva: " + e.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
+    // Modificar una reserva y actualizar la base de datos
     public void modificarReserva() {
 
         Reserva original = obtenerReservaSeleccionada();
@@ -393,23 +412,37 @@ public class VentanaReservas extends JFrame {
 
         Habitacion anterior = original.getHabitacion();
 
-        original.modificarCliente(nueva.getCliente());
-        original.modificarHabitacion(nueva.getHabitacion());
+        nueva.setEstadoReserva(original.getEstadoReserva());
 
-        original.modificarFechas(
-                nueva.getFechaEntrada(), nueva.getFechaSalida());
+        try {
 
-        original.setNumeroHuespedes(nueva.getNumeroHuespedes());
+            ReservaDAO.modificarReserva(nueva);
 
-        actualizarEstadoHabitacion(anterior);
-        actualizarEstadoHabitacion(original.getHabitacion());
+            original.modificarCliente(nueva.getCliente());
+            original.modificarHabitacion(nueva.getHabitacion());
 
-        mostrarReservas();
+            original.modificarFechas(
+                    nueva.getFechaEntrada(), nueva.getFechaSalida());
 
-        JOptionPane.showMessageDialog(this,
-                "Reserva modificada correctamente.");
+            original.setNumeroHuespedes(nueva.getNumeroHuespedes());
+
+            actualizarEstadoHabitacion(anterior);
+            actualizarEstadoHabitacion(original.getHabitacion());
+
+            mostrarReservas();
+
+            JOptionPane.showMessageDialog(this,
+                    "Reserva modificada correctamente.");
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(this,
+                    "Error al modificar la reserva: " + e.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
+    // Cancelar una reserva y guardar su nuevo estado
     public void cancelarReserva() {
 
         Reserva reserva = obtenerReservaSeleccionada();
@@ -435,17 +468,39 @@ public class VentanaReservas extends JFrame {
         if (opcion == JOptionPane.YES_OPTION
                 && sePuedeModificar(reserva)) {
 
-            reserva.cancelarReserva();
+            Reserva cancelada = new Reserva(
+                    reserva.getIdReserva(),
+                    reserva.getCliente(),
+                    reserva.getHabitacion(),
+                    reserva.getFechaEntrada(),
+                    reserva.getFechaSalida(),
+                    reserva.getNumeroHuespedes());
 
-            actualizarEstadoHabitacion(reserva.getHabitacion());
+            cancelada.cancelarReserva();
 
-            mostrarReservas();
+            try {
 
-            JOptionPane.showMessageDialog(this,
-                    "Reserva cancelada correctamente.");
+                ReservaDAO.modificarReserva(cancelada);
+
+                reserva.cancelarReserva();
+
+                actualizarEstadoHabitacion(reserva.getHabitacion());
+
+                mostrarReservas();
+
+                JOptionPane.showMessageDialog(this,
+                        "Reserva cancelada correctamente.");
+
+            } catch (SQLException e) {
+
+                JOptionPane.showMessageDialog(this,
+                        "Error al cancelar la reserva: " + e.getMessage(),
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 
+    // Comprobar si una reserva se puede modificar
     private boolean sePuedeModificar(Reserva r) {
 
         return r.getEstadoReserva() == EstadoReserva.PENDIENTE
@@ -511,6 +566,7 @@ public class VentanaReservas extends JFrame {
         }
     }
 
+    // Buscar una reserva
     public void buscarReserva() {
 
         String texto = txtBuscar.getText().trim();
@@ -527,6 +583,7 @@ public class VentanaReservas extends JFrame {
         }
     }
 
+    // Obtener la reserva seleccionada en la tabla
     private Reserva obtenerReservaSeleccionada() {
 
         int fila = tablaReservas.getSelectedRow();

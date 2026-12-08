@@ -1,1 +1,7 @@
 /bin/
+
+# Base de datos local
+hotel.db
+hotel.db-journal
+hotel.db-wal
+hotel.db-shm
