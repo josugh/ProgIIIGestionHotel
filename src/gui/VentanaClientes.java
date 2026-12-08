@@ -7,7 +7,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -27,6 +27,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
 import domain.Cliente;
+import db.ClienteDAO;
+import db.CrearTablas;
 
 public class VentanaClientes extends JFrame {
 
@@ -51,7 +53,18 @@ public class VentanaClientes extends JFrame {
 
     // CONSTRUCTOR
     public VentanaClientes() {
-        this(new ArrayList<>());
+        this(cargarClientes());
+    }
+
+    private static List<Cliente> cargarClientes() {
+        try {
+            CrearTablas.crearTablas();
+            return ClienteDAO.obtenerClientes();
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                "No se pueden cargar los clientes", e
+            );
+        }
     }
 
     public VentanaClientes(List<Cliente> clientes) {
@@ -59,7 +72,9 @@ public class VentanaClientes extends JFrame {
         this.clientes = clientes;
 
         for (Cliente c : clientes) {
-            siguienteId = Math.max(siguienteId, c.getIdCliente() + 1);
+            siguienteId = Math.max(
+                siguienteId, c.getIdCliente() + 1
+            );
         }
 
         setTitle("Gestión de Clientes");
@@ -93,6 +108,7 @@ public class VentanaClientes extends JFrame {
 
             @Override
             public Class<?> getColumnClass(int columna) {
+
                 if (columna == 0) {
                     return Integer.class;
                 }
@@ -168,6 +184,7 @@ public class VentanaClientes extends JFrame {
 
             @Override
             public void mouseClicked(MouseEvent e) {
+
                 if (e.getClickCount() == 2) {
                     modificarCliente();
                 }
@@ -179,6 +196,7 @@ public class VentanaClientes extends JFrame {
 
             @Override
             public void keyPressed(KeyEvent e) {
+
                 if (e.getKeyCode() == KeyEvent.VK_DELETE) {
                     eliminarCliente();
                 }
@@ -256,8 +274,7 @@ public class VentanaClientes extends JFrame {
         JTextField txtEmail = new JTextField();
         JTextField txtDireccion = new JTextField();
 
-        JCheckBox chkFrecuente =
-            new JCheckBox("Sí");
+        JCheckBox chkFrecuente = new JCheckBox("Sí");
 
         JPanel panel = crearFormulario(
             txtNombre, txtApellidos, txtDni,
@@ -311,6 +328,13 @@ public class VentanaClientes extends JFrame {
                 continue;
             }
 
+            // Calcular el siguiente identificador disponible
+            for (Cliente c : clientes) {
+                siguienteId = Math.max(
+                    siguienteId, c.getIdCliente() + 1
+                );
+            }
+
             Cliente nuevoCliente = new Cliente(
                 siguienteId,
                 nombre,
@@ -325,8 +349,19 @@ public class VentanaClientes extends JFrame {
                 chkFrecuente.isSelected()
             );
 
-            clientes.add(nuevoCliente);
-            siguienteId++;
+            // Guardar en la base de datos
+            try {
+
+                ClienteDAO.insertarCliente(nuevoCliente);
+
+                clientes.add(nuevoCliente);
+                siguienteId++;
+
+            } catch (SQLException e) {
+
+                mostrarError("guardar", e);
+                return;
+            }
 
             mostrarClientes();
 
@@ -366,8 +401,7 @@ public class VentanaClientes extends JFrame {
         JTextField txtDireccion =
             new JTextField(cliente.getDireccion());
 
-        JCheckBox chkFrecuente =
-            new JCheckBox("Sí");
+        JCheckBox chkFrecuente = new JCheckBox("Sí");
 
         chkFrecuente.setSelected(
             cliente.esClienteFrecuente()
@@ -422,25 +456,41 @@ public class VentanaClientes extends JFrame {
                 continue;
             }
 
-            cliente.setNombre(nombre);
-            cliente.setApellidos(apellidos);
-            cliente.setDni(dni);
-
-            cliente.setTelefono(
-                txtTelefono.getText().trim()
-            );
-
-            cliente.setEmail(
-                txtEmail.getText().trim()
-            );
-
-            cliente.setDireccion(
+            Cliente modificado = new Cliente(
+                cliente.getIdCliente(),
+                nombre,
+                apellidos,
+                dni,
+                txtTelefono.getText().trim(),
+                txtEmail.getText().trim(),
                 txtDireccion.getText().trim()
             );
 
-            cliente.establecerClienteFrecuente(
+            modificado.establecerClienteFrecuente(
                 chkFrecuente.isSelected()
             );
+
+            // Actualizar la base de datos
+            try {
+
+                ClienteDAO.modificarCliente(modificado);
+
+                cliente.setNombre(modificado.getNombre());
+                cliente.setApellidos(modificado.getApellidos());
+                cliente.setDni(modificado.getDni());
+                cliente.setTelefono(modificado.getTelefono());
+                cliente.setEmail(modificado.getEmail());
+                cliente.setDireccion(modificado.getDireccion());
+
+                cliente.establecerClienteFrecuente(
+                    modificado.esClienteFrecuente()
+                );
+
+            } catch (SQLException e) {
+
+                mostrarError("modificar", e);
+                return;
+            }
 
             mostrarClientes();
 
@@ -474,7 +524,20 @@ public class VentanaClientes extends JFrame {
 
         if (confirmacion == JOptionPane.YES_OPTION) {
 
-            clientes.remove(cliente);
+            try {
+
+                ClienteDAO.eliminarCliente(
+                    cliente.getIdCliente()
+                );
+
+                clientes.remove(cliente);
+
+            } catch (SQLException e) {
+
+                mostrarError("eliminar", e);
+                return;
+            }
+
             mostrarClientes();
 
             JOptionPane.showMessageDialog(
@@ -482,6 +545,19 @@ public class VentanaClientes extends JFrame {
                 "Cliente eliminado correctamente."
             );
         }
+    }
+
+    // MOSTRAR ERRORES DE LA BASE DE DATOS
+    private void mostrarError(
+            String operacion, SQLException e) {
+
+        JOptionPane.showMessageDialog(
+            this,
+            "No se ha podido " + operacion
+                + " el cliente: " + e.getMessage(),
+            "Error",
+            JOptionPane.ERROR_MESSAGE
+        );
     }
 
     // BUSCAR CLIENTES
