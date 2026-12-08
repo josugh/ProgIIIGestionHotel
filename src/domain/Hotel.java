@@ -288,6 +288,60 @@ public class Hotel {
         }
     }
 
+    // OBTENER HABITACIONES LIBRES ENTRE DOS FECHAS
+    public List<Habitacion> habitacionesLibres(
+            LocalDate entrada, LocalDate salida) {
+
+        List<Habitacion> libres = new ArrayList<>();
+
+        for (Habitacion h : habitaciones) {
+
+            if (h.getEstado() != EstadoHabitacion.MANTENIMIENTO
+                    && estaLibre(h, entrada, salida)) {
+
+                libres.add(h);
+            }
+        }
+
+        return libres;
+    }
+
+    // COMPROBAR SI UNA HABITACIÓN ESTÁ LIBRE
+    public boolean estaLibre(
+            Habitacion h, LocalDate entrada, LocalDate salida) {
+
+        for (Reserva r : reservas) {
+
+            if (r.getHabitacion() == h && !r.estaCancelada()
+                    && entrada.isBefore(r.getFechaSalida())
+                    && salida.isAfter(r.getFechaEntrada())) {
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // COMPROBAR SI UNA HABITACIÓN TIENE RESERVAS ACTIVAS
+    public boolean tieneReservasActivas(Habitacion h) {
+
+        for (Reserva r : reservas) {
+
+            EstadoReserva estado = r.getEstadoReserva();
+
+            if (r.getHabitacion() == h
+                    && (estado == EstadoReserva.PENDIENTE
+                    || estado == EstadoReserva.CONFIRMADA
+                    || estado == EstadoReserva.EN_CURSO)) {
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // INICIAR SESIÓN
     public Empleado iniciarSesion(
             String usuario, String password) {
