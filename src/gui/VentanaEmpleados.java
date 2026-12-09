@@ -1,6 +1,8 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
@@ -18,6 +20,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 
 import db.EmpleadoDAO;
@@ -44,9 +47,11 @@ public class VentanaEmpleados extends JFrame {
 		this.empleadoActual = empleadoActual;
 
 		setTitle("Gestión Hotel - Empleados");
-		setSize(650, 450);
+		setSize(700, 580); 
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+		getContentPane().setBackground(Tema.FONDO); 
+		add(Tema.cabecera("Empleados", "Alta, modificación y consulta del personal del hotel"), BorderLayout.NORTH);
 
 		//TABLA DE EMPLEADOS
 		String[] columnas = { "ID", "Nombre", "Usuario", "Tipo" };
@@ -59,35 +64,51 @@ public class VentanaEmpleados extends JFrame {
 			}
 		};
 		tablaEmpleados = new JTable(modeloTabla);
-		tablaEmpleados.setRowHeight(25);
 		tablaEmpleados.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		add(new JScrollPane(tablaEmpleados), BorderLayout.CENTER);
+		JScrollPane scrollTabla = new JScrollPane(tablaEmpleados); 
+		Tema.estilizarTabla(tablaEmpleados, scrollTabla); 
+		tablaEmpleados.getColumnModel().getColumn(0).setMaxWidth(60); 
+		tablaEmpleados.getColumnModel().getColumn(3).setCellRenderer(new RendererTipo());
+		JPanel panelTabla = new JPanel(new BorderLayout()); 
+		panelTabla.setBackground(Tema.FONDO); 
+		panelTabla.setBorder(BorderFactory.createEmptyBorder(12, 15, 8, 15)); 
+		panelTabla.add(scrollTabla, BorderLayout.CENTER); 
+		add(panelTabla, BorderLayout.CENTER); 
 
 		//PANEL ABAJO -> FORMULARIO
-		JPanel panelFormulario = new JPanel(new GridLayout(4, 2, 5, 5));
-		panelFormulario.setBorder(BorderFactory.createTitledBorder("Datos del empleado"));
-		panelFormulario.add(new JLabel("Nombre:"));
+		JPanel panelFormulario = new JPanel(new GridLayout(4, 2, 10, 8)); 
+		panelFormulario.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Datos del empleado"), BorderFactory.createEmptyBorder(6, 10, 8, 10))); // TEMA: margen interior
+		panelFormulario.setBackground(Color.WHITE);
+		Tema.estilizarCampo(textoNombre); 
+		Tema.estilizarCampo(textoUsuario);
+		Tema.estilizarCampo(textoPassword); 
+		comboTipo.setFont(Tema.NORMAL); 
+		comboTipo.setBackground(Color.WHITE); 
+		panelFormulario.add(Tema.etiqueta("Nombre:")); 
 		panelFormulario.add(textoNombre);
-		panelFormulario.add(new JLabel("Usuario:"));
+		panelFormulario.add(Tema.etiqueta("Usuario:")); 
 		panelFormulario.add(textoUsuario);
-		panelFormulario.add(new JLabel("Contraseña:"));
+		panelFormulario.add(Tema.etiqueta("Contraseña:")); 
 		panelFormulario.add(textoPassword);
-		panelFormulario.add(new JLabel("Tipo:"));
+		panelFormulario.add(Tema.etiqueta("Tipo:")); 
 		panelFormulario.add(comboTipo);
 
 		//PANEL ABAJO -> BOTONES
 		JPanel panelBotones = new JPanel(new FlowLayout());
-		JButton btnAlta = new JButton("Dar de alta");
-		JButton btnModificar = new JButton("Modificar");
+		panelBotones.setOpaque(false); 
+		JButton btnAlta = Tema.boton("Dar de alta", Tema.PRIMARIO); 
+		JButton btnModificar = Tema.boton("Modificar", Tema.PRIMARIO); 
 		
-		JButton btnLimpiar = new JButton("Limpiar");
-		JButton btnVolver = new JButton("Volver");
+		JButton btnLimpiar = Tema.boton("Limpiar", Tema.SECUNDARIO); 
+		JButton btnVolver = Tema.boton("Volver", Tema.SECUNDARIO); 
 		panelBotones.add(btnAlta);
 		panelBotones.add(btnModificar);
 		panelBotones.add(btnLimpiar);
 		panelBotones.add(btnVolver);
 
 		JPanel panelAbajo = new JPanel(new BorderLayout());
+		panelAbajo.setBackground(Tema.FONDO); // TEMA
+		panelAbajo.setBorder(BorderFactory.createEmptyBorder(0, 15, 10, 15)); 
 		panelAbajo.add(panelFormulario, BorderLayout.CENTER);
 		panelAbajo.add(panelBotones, BorderLayout.SOUTH);
 		add(panelAbajo, BorderLayout.SOUTH);
@@ -232,5 +253,32 @@ public class VentanaEmpleados extends JFrame {
 		textoUsuario.setText("");
 		textoPassword.setText("");
 		comboTipo.setSelectedIndex(0);
+	}
+
+	// RENDERER TEMA->  (gerencia dorado, administración burdeos claro, recepción gris)
+	private static class RendererTipo extends Tema.RendererFilas {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+			Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+			setHorizontalAlignment(SwingConstants.CENTER);
+			setFont(Tema.NEGRITA);
+			if (!isSelected && value instanceof TipoEmpleado) {
+				switch ((TipoEmpleado) value) {
+				case GERENCIA:
+					c.setBackground(new Color(250, 236, 190));
+					break;
+				case ADMINISTRACION:
+					c.setBackground(new Color(240, 220, 224));
+					break;
+				default:
+					c.setBackground(Estilo.GRIS);
+					break;
+				}
+			}
+			return c;
+		}
 	}
 }

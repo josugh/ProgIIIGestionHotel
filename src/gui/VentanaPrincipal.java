@@ -1,6 +1,7 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Window;
@@ -29,32 +30,45 @@ public class VentanaPrincipal extends JFrame {
 		this.hotel = hotel;
 
 		setTitle("Gestión Hotel - Menú principal");
-		setSize(620, 420);
+		setSize(680, 470); 
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+		getContentPane().setBackground(Tema.FONDO); 
 
 		JLabel lblBienvenida = new JLabel("Bienvenido/a, " + empleado.getNombre() + " (" + empleado.getTipo() + ")", SwingConstants.CENTER);
-		lblBienvenida.setFont(new Font("Arial", Font.BOLD, 18));
-		lblBienvenida.setBorder(BorderFactory.createEmptyBorder(15, 0, 10, 0));
+		lblBienvenida.setFont(Tema.TITULO);
+		lblBienvenida.setBorder(BorderFactory.createEmptyBorder(18, 0, 18, 0)); 
+		lblBienvenida.setOpaque(true); 
+		lblBienvenida.setBackground(Tema.PRIMARIO); 
+		lblBienvenida.setForeground(Color.WHITE); 
 
 		JPanel panelResumen = new JPanel(new GridLayout(1, 4, 10, 10));
-		panelResumen.setBorder(BorderFactory.createTitledBorder("Resumen de habitaciones"));
+		panelResumen.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(15, 15, 0, 15), BorderFactory.createTitledBorder("Resumen de habitaciones"))); // TEMA: margen a los lados
+		panelResumen.setOpaque(false); 
 		panelResumen.add(lblDisponibles);
 		panelResumen.add(lblOcupadas);
 		panelResumen.add(lblReservadas);
 		panelResumen.add(lblOtras);
+		estilizarTarjeta(lblDisponibles, Estilo.VERDE); 
+		estilizarTarjeta(lblOcupadas, Estilo.ROJO);
+		estilizarTarjeta(lblReservadas, Estilo.AMARILLO);
+		estilizarTarjeta(lblOtras, Estilo.AZUL);
 		JPanel panelArriba = new JPanel(new BorderLayout());
+		panelArriba.setOpaque(false); 
 		panelArriba.add(lblBienvenida, BorderLayout.NORTH);
 		panelArriba.add(panelResumen, BorderLayout.CENTER);
 		JPanel panelBotones = new JPanel(new GridLayout(0, 3, 10, 10));
 		
 		panelBotones.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-		JButton btnHabitaciones = new JButton("Habitaciones");
-		JButton btnClientes = new JButton("Clientes");
-		JButton btnReservas = new JButton("Reservas");
-		JButton btnCheckInOut = new JButton("Check-in / Check-out");
-		JButton btnFacturacion = new JButton("Facturación");
-		JButton btnCerrarSesion = new JButton("Cerrar sesión");
+		panelBotones.setOpaque(false); 
+		
+		//usamos TEMA en todos los botones
+		JButton btnHabitaciones = Tema.boton("Habitaciones", Tema.PRIMARIO); 
+		JButton btnClientes = Tema.boton("Clientes", Tema.PRIMARIO); 
+		JButton btnReservas = Tema.boton("Reservas", Tema.PRIMARIO); 
+		JButton btnCheckInOut = Tema.boton("Check-in / Check-out", Tema.PRIMARIO); 
+		JButton btnFacturacion = Tema.boton("Facturación", Tema.PRIMARIO);
+		JButton btnCerrarSesion = Tema.boton("Cerrar sesión", Tema.PELIGRO); 
 		panelBotones.add(btnHabitaciones);
 		panelBotones.add(btnClientes);
 		panelBotones.add(btnReservas);
@@ -63,7 +77,7 @@ public class VentanaPrincipal extends JFrame {
 
 		// BOTÓN EMPLEADOS solo lo ve gerencia 
 		if (empleado.tienePermiso(TipoEmpleado.GERENCIA)) {
-			JButton btnEmpleados = new JButton("Empleados");
+			JButton btnEmpleados = Tema.boton("Empleados", Tema.ACENTO); 
 			panelBotones.add(btnEmpleados);
 			btnEmpleados.addActionListener(e -> new VentanaEmpleados(hotel.getEmpleados(), empleado));
 		}
@@ -92,15 +106,26 @@ public class VentanaPrincipal extends JFrame {
 		setVisible(true);
 	}
 
+	// convierte un label del resumen en una tarjeta
+	private void estilizarTarjeta(JLabel label, Color color) {
+		label.setOpaque(true);
+		label.setBackground(color);
+		label.setForeground(Tema.TEXTO);
+		label.setFont(Tema.NORMAL);
+		label.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(color.darker()),
+				BorderFactory.createEmptyBorder(8, 4, 8, 4)));
+	}
+
 	private void actualizarResumen() {
 		int disponibles = hotel.contarHabitaciones(EstadoHabitacion.DISPONIBLE);
 		int ocupadas = hotel.contarHabitaciones(EstadoHabitacion.OCUPADA);
 		int reservadas = hotel.contarHabitaciones(EstadoHabitacion.RESERVADA);
 		int otras = hotel.getHabitaciones().size() - disponibles - ocupadas - reservadas;
-		lblDisponibles.setText("<html><center>Disponibles<br><b>" + disponibles + "</b></center></html>");
-		lblOcupadas.setText("<html><center>Ocupadas<br><b>" + ocupadas + "</b></center></html>");
-		lblReservadas.setText("<html><center>Reservadas<br><b>" + reservadas + "</b></center></html>");
-		lblOtras.setText("<html><center>Limpieza / mant.<br><b>" + otras + "</b></center></html>");
+		lblDisponibles.setText("<html><center>Disponibles<br><font size='6'><b>" + disponibles + "</b></font></center></html>"); // TEMA: número grande
+		lblOcupadas.setText("<html><center>Ocupadas<br><font size='6'><b>" + ocupadas + "</b></font></center></html>"); // TEMA: número grande
+		lblReservadas.setText("<html><center>Reservadas<br><font size='6'><b>" + reservadas + "</b></font></center></html>"); // TEMA: número grande
+		lblOtras.setText("<html><center>Limpieza / mant.<br><font size='6'><b>" + otras + "</b></font></center></html>"); // TEMA: número grande
 	}
 
 	private void iniciarHiloResumen() {
