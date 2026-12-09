@@ -10,10 +10,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-import db.ConexionSQLite;
-import db.CrearTablas;
+import db.CargaCSV;
 import db.ClienteDAO;
+import db.ConexionSQLite;
+import db.ConsumoDAO;
+import db.CrearTablas;
+import db.EmpleadoDAO;
+import db.FacturaDAO;
+import db.HabitacionesDAO;
+import db.IncidenciaDAO;
 import db.ReservaDAO;
+import db.ServicioDAO;
 
 public class Hotel {
 
@@ -22,6 +29,7 @@ public class Hotel {
     private List<Cliente> clientes = new ArrayList<>();
     private List<Reserva> reservas = new ArrayList<>();
     private List<IncidenciasHabitacion> incidencias = new ArrayList<>();
+    private List<ServicioHabitacion> servicios = new ArrayList<>();
 
     // CONSTRUCTOR
     public Hotel() {
@@ -32,15 +40,27 @@ public class Hotel {
 
             inicializarBaseDatos();
 
-            clientes.addAll(ClienteDAO.obtenerClientes());
+            habitaciones.addAll(HabitacionesDAO.obtenerHabitaciones());
 
-            cargarHabitaciones();
+            inicializarDatosExtra();
+
+            habitaciones.sort((a, b) -> a.getNumero() - b.getNumero());
+
+            clientes.addAll(ClienteDAO.obtenerClientes());
 
             reservas.addAll(
                 ReservaDAO.obtenerReservas(clientes, habitaciones)
             );
 
-            cargarDatosPrueba();
+            empleados.addAll(EmpleadoDAO.obtenerEmpleados());
+
+            ConsumoDAO.cargarConsumos(reservas, servicios);
+
+            FacturaDAO.cargarFacturas(reservas);
+
+            recalcularEstados();
+
+            HabitacionesDAO.guardarEstados(habitaciones);
 
         } catch (SQLException e) {
 
@@ -204,88 +224,237 @@ public class Hotel {
         }
     }
 
-    // CARGAR HABITACIONES DE LA BASE DE DATOS
-    private void cargarHabitaciones() throws SQLException {
+    // DATOS INICIALES DE EMPLEADOS, SERVICIOS E INCIDENCIAS
+    private void inicializarDatosExtra() throws SQLException {
 
-        String sql = "SELECT * FROM habitaciones";
+        if (EmpleadoDAO.obtenerEmpleados().isEmpty()) {
 
-        try (Connection conexion = ConexionSQLite.conectar();
-             PreparedStatement ps = conexion.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+            EmpleadoDAO.insertarEmpleado(new Empleado(
+                1, "Administrador", "admin", "1234",
+                TipoEmpleado.GERENCIA));
 
-            while (rs.next()) {
+            EmpleadoDAO.insertarEmpleado(new Empleado(
+                2, "Recepción", "recepcion", "1234",
+                TipoEmpleado.RECEPCION));
 
-                Habitacion habitacion = new Habitacion(
+            EmpleadoDAO.insertarEmpleado(new Empleado(
+                3, "Administración", "administracion", "1234",
+                TipoEmpleado.ADMINISTRACION));
+        }
 
-                    rs.getInt("numero"),
+        if (ServicioDAO.obtenerServicios().isEmpty()) {
 
-                    rs.getInt("planta"),
+            ServicioDAO.insertarServicio(
+                new ServicioHabitacion(1, "Desayuno", 12.50));
+            ServicioDAO.insertarServicio(
+                new ServicioHabitacion(2, "Aparcamiento", 15));
+            ServicioDAO.insertarServicio(
+                new ServicioHabitacion(3, "Lavandería", 10));
+            ServicioDAO.insertarServicio(
+                new ServicioHabitacion(4, "Minibar", 8));
+            ServicioDAO.insertarServicio(
+                new ServicioHabitacion(5, "Spa", 25));
+        }
 
-                    TipoHabitacion.valueOf(
-                        rs.getString("tipo")
-                    ),
+        // Incidencias de prueba y datos de los CSV (solo la primera vez)
+        if (!estaInicializado(2)) {
 
-                    rs.getDouble("precioNoche"),
+            LocalDate hoy = LocalDate.now();
 
-                    EstadoHabitacion.valueOf(
-                        rs.getString("estado")
-                    )
-                );
+            Habitacion h202 = buscarHabitacion(202);
 
-                habitaciones.add(habitacion);
+            if (h202 != null) {
+
+                IncidenciaDAO.insertarIncidencia(
+                    new IncidenciasHabitacion(1, h202,
+                        "No funciona el aire acondicionado",
+                        hoy.minusDays(3), false));
+
+                IncidenciaDAO.insertarIncidencia(
+                    new IncidenciasHabitacion(2, h202,
+                        "Bombilla fundida en el baño",
+                        hoy.minusDays(40), true));
+            }
+
+            CargaCSV.cargarHabitaciones(habitaciones);
+            CargaCSV.cargarIncidencias(habitaciones, 3);
+            insertarDatosAmpliados();
+
+            marcarInicializado(2);
+        }
+    }
+    
+    // MÁS CLIENTES, RESERVAS, CONSUMOS Y UNA FACTURA DE EJEMPLO
+    private void insertarDatosAmpliados() throws SQLException {
+
+        LocalDate hoy = LocalDate.now();
+
+        try (Connection conexion = ConexionSQLite.conectar()) {
+
+            conexion.setAutoCommit(false);
+
+            try (Statement st = conexion.createStatement();
+                 PreparedStatement psReserva = conexion.prepareStatement("""
+                     INSERT OR IGNORE INTO reservas
+                     (idReserva, idCliente, numeroHabitacion,
+                      fechaEntrada, fechaSalida, numeroHuespedes,
+                      estadoReserva)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                     """);
+                 PreparedStatement psConsumo = conexion.prepareStatement("""
+                     INSERT INTO consumos
+                     (idReserva, idServicio, cantidad, fecha, observaciones)
+                     VALUES (?, ?, ?, ?, '')
+                     """);
+                 PreparedStatement psFactura = conexion.prepareStatement("""
+                     INSERT OR IGNORE INTO facturas
+                     (idFactura, idReserva, fecha, importeHabitacion,
+                      importeExtras, descuento, total, pagada)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     """)) {
+
+                st.executeUpdate("""
+                    INSERT OR IGNORE INTO clientes
+                    (idCliente, nombre, apellidos, dni,
+                     telefono, email, direccion, clienteFrecuente)
+                    VALUES
+                    (4, 'Jon', 'Etxeberria Lasa', '44556677C',
+                     '633777888', 'jon@mail.com', 'Getxo', 1),
+
+                    (5, 'Maite', 'Goikoetxea Ruiz', '55667788D',
+                     '644888999', 'maite@mail.com', 'Bilbao', 0),
+
+                    (6, 'Pablo', 'Sánchez Gil', '66778899E',
+                     '655999000', 'pablo@mail.com', 'Madrid', 0),
+
+                    (7, 'Lucía', 'Fernández Mora', '77889900F',
+                     '666000111', 'lucia@mail.com', 'Santander', 1),
+
+                    (8, 'Iker', 'Arrieta Uribe', '88990011G',
+                     '677111222', 'iker@mail.com', 'Durango', 0)
+                    """);
+
+                // id, cliente, habitación, entrada, salida, huéspedes, estado
+                Object[][] datos = {
+                    { 4, 4, 203, hoy.minusDays(10), hoy.minusDays(7), 2, "FINALIZADA" },
+                    { 5, 5, 205, hoy.plusDays(5), hoy.plusDays(8), 3, "CONFIRMADA" },
+                    { 6, 6, 302, hoy.plusDays(2), hoy.plusDays(4), 2, "PENDIENTE" },
+                    { 7, 7, 401, hoy.minusDays(3), hoy.plusDays(2), 4, "EN_CURSO" },
+                    { 8, 8, 105, hoy.minusDays(20), hoy.minusDays(18), 1, "CANCELADA" },
+                    { 9, 1, 404, hoy.plusDays(10), hoy.plusDays(13), 3, "CONFIRMADA" }
+                };
+
+                for (Object[] d : datos) {
+
+                    psReserva.setInt(1, (int) d[0]);
+                    psReserva.setInt(2, (int) d[1]);
+                    psReserva.setInt(3, (int) d[2]);
+                    psReserva.setString(4, d[3].toString());
+                    psReserva.setString(5, d[4].toString());
+                    psReserva.setInt(6, (int) d[5]);
+                    psReserva.setString(7, (String) d[6]);
+                    psReserva.executeUpdate();
+                }
+
+                // reserva, servicio, cantidad
+                int[][] consumos = {
+                    { 4, 1, 4 }, { 4, 2, 3 },
+                    { 7, 5, 2 }, { 7, 4, 1 }, { 7, 1, 4 }
+                };
+
+                for (int[] c : consumos) {
+
+                    psConsumo.setInt(1, c[0]);
+                    psConsumo.setInt(2, c[1]);
+                    psConsumo.setInt(3, c[2]);
+                    psConsumo.setString(4, hoy.minusDays(1).toString());
+                    psConsumo.executeUpdate();
+                }
+
+                // Factura de la reserva finalizada: 3 noches x 85 € + extras
+                psFactura.setInt(1, 4);
+                psFactura.setInt(2, 4);
+                psFactura.setString(3, hoy.minusDays(7).toString());
+                psFactura.setDouble(4, 255);
+                psFactura.setDouble(5, 95);
+                psFactura.setDouble(6, 10);
+                psFactura.setDouble(7, 315);
+                psFactura.setBoolean(8, true);
+                psFactura.executeUpdate();
+
+                conexion.commit();
+
+            } catch (SQLException e) {
+
+                conexion.rollback();
+                throw e;
             }
         }
     }
 
-    // DATOS DE PRUEBA PENDIENTES DE PERSISTENCIA
-    private void cargarDatosPrueba() {
+    // COMPROBAR SI UNA PARTE DE LA BASE DE DATOS YA SE HA CARGADO
+    private boolean estaInicializado(int id) throws SQLException {
 
-        empleados.add(
-            new Empleado(
-                1,
-                "Administrador",
-                "admin",
-                "1234",
-                TipoEmpleado.GERENCIA
-            )
-        );
+        try (Connection conexion = ConexionSQLite.conectar();
+             PreparedStatement ps = conexion.prepareStatement(
+                 "SELECT id FROM inicializacion WHERE id = ?")) {
 
-        empleados.add(
-            new Empleado(
-                2,
-                "Recepción",
-                "recepcion",
-                "1234",
-                TipoEmpleado.RECEPCION
-            )
-        );
+            ps.setInt(1, id);
 
-        LocalDate hoy = LocalDate.now();
-
-        Habitacion h202 = buscarHabitacion(202);
-
-        if (h202 != null) {
-
-            incidencias.add(
-                new IncidenciasHabitacion(
-                    1,
-                    h202,
-                    "No funciona el aire acondicionado",
-                    hoy.minusDays(3),
-                    false
-                )
-            );
-
-            incidencias.add(
-                new IncidenciasHabitacion(
-                    2,
-                    h202,
-                    "Bombilla fundida en el baño",
-                    hoy.minusDays(40),
-                    true
-                )
-            );
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
+    }
+
+    private void marcarInicializado(int id) throws SQLException {
+
+        try (Connection conexion = ConexionSQLite.conectar();
+             PreparedStatement ps = conexion.prepareStatement(
+                 "INSERT OR IGNORE INTO inicializacion (id) VALUES (?)")) {
+
+            ps.setInt(1, id);
+            ps.executeUpdate();
+        }
+    }
+
+    // RECALCULAR EL ESTADO DE LAS HABITACIONES
+    public void recalcularEstados() {
+
+        for (Habitacion h : habitaciones) {
+            h.cambiarEstado(estadoCorrecto(h));
+        }
+    }
+
+    private EstadoHabitacion estadoCorrecto(Habitacion h) {
+
+        for (IncidenciasHabitacion inc : incidencias) {
+
+            if (inc.getHabitacion() == h && !inc.isResuelta()) {
+                return EstadoHabitacion.MANTENIMIENTO;
+            }
+        }
+
+        boolean reservada = false;
+
+        for (Reserva r : reservas) {
+
+            if (r.getHabitacion() == h
+                    && r.getEstadoReserva() == EstadoReserva.EN_CURSO) {
+
+                return EstadoHabitacion.OCUPADA;
+            }
+
+            if (r.getHabitacion() == h
+                    && r.getEstadoReserva().esModificable()) {
+
+                reservada = true;
+            }
+        }
+
+        return reservada
+            ? EstadoHabitacion.RESERVADA
+            : EstadoHabitacion.DISPONIBLE;
     }
 
     // OBTENER HABITACIONES LIBRES ENTRE DOS FECHAS
@@ -342,18 +511,42 @@ public class Hotel {
         return false;
     }
 
-    // INICIAR SESIÓN
+    // INICIAR SESIÓN CONSULTANDO LA BASE DE DATOS
     public Empleado iniciarSesion(
             String usuario, String password) {
 
-        for (Empleado e : empleados) {
+        try {
 
-            if (e.validarCredenciales(usuario, password)) {
-                return e;
+            Empleado guardado = EmpleadoDAO.buscarPorUsuario(usuario);
+
+            if (guardado == null
+                    || !guardado.validarCredenciales(usuario, password)) {
+
+                return null;
             }
-        }
 
-        return null;
+            for (Empleado e : empleados) {
+
+                if (e.getIdEmpleado() == guardado.getIdEmpleado()) {
+                    return e;
+                }
+            }
+
+            empleados.add(guardado);
+
+            return guardado;
+
+        } catch (SQLException ex) {
+
+            for (Empleado e : empleados) {
+
+                if (e.validarCredenciales(usuario, password)) {
+                    return e;
+                }
+            }
+
+            return null;
+        }
     }
 
     // BUSCAR HABITACIÓN
@@ -403,5 +596,9 @@ public class Hotel {
 
     public List<IncidenciasHabitacion> getIncidencias() {
         return incidencias;
+    }
+
+    public List<ServicioHabitacion> getServicios() {
+        return servicios;
     }
 }
