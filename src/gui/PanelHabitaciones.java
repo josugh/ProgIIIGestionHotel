@@ -45,6 +45,7 @@ import domain.EstadoHabitacion;
 import domain.Habitacion;
 import domain.Hotel;
 import domain.IncidenciasHabitacion;
+import domain.Reserva;
 import domain.TipoEmpleado;
 import domain.TipoHabitacion;
 
@@ -233,6 +234,8 @@ public class PanelHabitaciones extends JFrame {
 	private void cargarTabla() {
 		String texto = txtBuscar.getText().trim();
 		Object estado = cbEstado.getSelectedItem();
+		int fila = tabla.getSelectedRow();
+		Habitacion anterior = fila == -1 ? null : visibles.get(fila);
 		visibles.clear();
 		for (Habitacion h : habitaciones) {
 			boolean coincideNumero = String.valueOf(h.getNumero()).contains(texto);
@@ -243,7 +246,15 @@ public class PanelHabitaciones extends JFrame {
 		}
 		modelo.setRowCount(0);
 		for (Habitacion h : visibles) {
-			modelo.addRow(new Object[] { h.getNumero(), h.getPlanta(), h.getTipo(), h.getTipo().getCapacidad() + " pers.", Estilo.euros(h.getPrecioNoche()), h.getEstado() });
+			String textoEstado = h.getEstado().toString();
+			if (HiloLimpieza.estaEnLimpieza(h)) {
+				textoEstado += " (" + HiloLimpieza.segundosRestantes(h) + " s)";
+			}
+			modelo.addRow(new Object[] { h.getNumero(), h.getPlanta(), h.getTipo(), h.getTipo().getCapacidad() + " pers.", Estilo.euros(h.getPrecioNoche()), textoEstado });
+		}
+		int nuevaFila = visibles.indexOf(anterior);
+		if (nuevaFila != -1) {
+			tabla.setRowSelectionInterval(nuevaFila, nuevaFila);
 		}
 		actualizarResumen();
 	}
@@ -387,6 +398,10 @@ public class PanelHabitaciones extends JFrame {
 	public static void iniciarLimpieza(Habitacion h) {
 		HiloLimpieza.iniciar(h);
 	}
+	
+	public static void iniciarLimpieza(Habitacion h, List<Reserva> reservas) {
+		HiloLimpieza.iniciar(h, reservas);
+	}
 
 	private void nuevaIncidencia() {
 		Habitacion h = seleccionada();
@@ -438,28 +453,60 @@ public class PanelHabitaciones extends JFrame {
 		}
 		JList<IncidenciasHabitacion> jlist = new JList<>(lista.toArray(new IncidenciasHabitacion[0]));
 		jlist.setVisibleRowCount(6);
-		String[] botones = { "Resolver seleccionada", "Cerrar" };
-		int opcion = JOptionPane.showOptionDialog(this, new JScrollPane(jlist), "Incidencias de la habitación " + h.getNumero(), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, botones, botones[1]);
-		if (opcion != 0) {
+		String[] botones = { "Resolver", "Editar", "Eliminar", "Cerrar" };
+		int opcion = JOptionPane.showOptionDialog(this, new JScrollPane(jlist), "Incidencias de la habitación " + h.getNumero(), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, botones, botones[3]);
+		if (opcion < 0 || opcion > 2) {
 			return;
 		}
 		IncidenciasHabitacion inc = jlist.getSelectedValue();
-		if (inc == null || inc.isResuelta()) {
-			Estilo.aviso(this, "Selecciona una incidencia pendiente.");
+		if (inc == null) {
+			Estilo.aviso(this, "Selecciona una incidencia.");
 			return;
 		}
-		inc.resolver();
-		for (IncidenciasHabitacion otra : lista) {
-			if (!otra.isResuelta()) {
-				h.cambiarEstado(EstadoHabitacion.MANTENIMIENTO);
+		if (opcion == 0) {
+			if (inc.isResuelta()) {
+				Estilo.aviso(this, "Esa incidencia ya está resuelta.");
+				return;
 			}
+			inc.resolver();
+			gestorBD.resolverIncidencia(inc);
+		} else if (opcion == 1) {
+			String texto = (String) JOptionPane.showInputDialog(this, "Nueva descripción:", "Editar incidencia", JOptionPane.PLAIN_MESSAGE, null, null, inc.getDescripcion());
+			if (texto == null) {
+				return;
+			}
+			if (texto.trim().isEmpty()) {
+				Estilo.error(this, "La descripción no puede estar vacía.");
+				return;
+			}
+			inc.setDescripcion(texto.trim());
+			gestorBD.modificarIncidencia(inc);
+			return;
+		} else {
+			if (!Estilo.confirmar(this, "¿Eliminar la incidencia \"" + inc.getDescripcion() + "\"?")) {
+				return;
+			}
+			incidencias.remove(inc);
+			gestorBD.borrarIncidencia(inc);
+		}
+		recalcularEstado(h);
+		gestorBD.modificarHabitacion(h);
+		cargarTabla();
+	}
+	
+	private void recalcularEstado(Habitacion h) {
+		for (IncidenciasHabitacion inc : incidencias) {
+			if (inc.getHabitacion() == h && !inc.isResuelta()) {
+				h.cambiarEstado(EstadoHabitacion.MANTENIMIENTO);
+				return;
+			}
+		}
+		if (h.getEstado() == EstadoHabitacion.MANTENIMIENTO) {
+			h.cambiarEstado(EstadoHabitacion.DISPONIBLE);
 		}
 		if (h.getEstado() == EstadoHabitacion.DISPONIBLE && hotel.tieneReservasActivas(h)) {
 			h.cambiarEstado(EstadoHabitacion.RESERVADA);
 		}
-		gestorBD.resolverIncidencia(inc);
-		gestorBD.modificarHabitacion(h);
-		cargarTabla();
 	}
 
 	private void buscarParaGrupo() {
@@ -532,9 +579,9 @@ public class PanelHabitaciones extends JFrame {
 					actualizarProgreso(hechas, total);
 					Thread.sleep(150);
 				}
-				outInc.println("id;habitacion;fecha;descripcion;resuelta");
+				outInc.println("id;habitacion;fecha_apertura;descripcion;resuelta;fecha_resolucion");
 				for (IncidenciasHabitacion inc : copiaIncidencias) {
-					outInc.println(inc.getIdIncidencia() + ";" + inc.getHabitacion().getNumero() + ";" + inc.getFechaApertura() + ";" + inc.getDescripcion().replace(";", ",") + ";" + (inc.isResuelta() ? "Sí" : "No"));
+					outInc.println(inc.getIdIncidencia() + ";" + inc.getHabitacion().getNumero() + ";" + inc.getFechaApertura() + ";" + inc.getDescripcion().replace(";", ",") + ";" + (inc.isResuelta() ? "Sí" : "No") + ";" + (inc.getFechaResolucion() == null ? "" : inc.getFechaResolucion()));
 					hechas++;
 					actualizarProgreso(hechas, total);
 					Thread.sleep(150);
