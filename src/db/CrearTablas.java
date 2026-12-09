@@ -48,9 +48,21 @@ public class CrearTablas {
             )
             """;
 
+        
+        String sqlEmpleados = """
+            CREATE TABLE IF NOT EXISTS empleados (
+                idEmpleado INTEGER PRIMARY KEY,
+                nombre TEXT NOT NULL,
+                usuario TEXT NOT NULL UNIQUE,
+                passwordHash TEXT NOT NULL,
+                tipo TEXT NOT NULL
+            )
+            """;
+
         try (Connection conexion = ConexionSQLite.conectar();
              Statement st = conexion.createStatement()) {
 
+            st.executeUpdate(sqlEmpleados);
             st.executeUpdate(sqlClientes);
             st.executeUpdate(sqlHabitaciones);
             st.executeUpdate(sqlReservas);

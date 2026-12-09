@@ -13,6 +13,7 @@ import java.sql.Statement;
 import db.ConexionSQLite;
 import db.CrearTablas;
 import db.ClienteDAO;
+import db.EmpleadoDAO;
 import db.ReservaDAO;
 
 public class Hotel {
@@ -31,6 +32,10 @@ public class Hotel {
             CrearTablas.crearTablas();
 
             inicializarBaseDatos();
+
+            // EMPLEADOS DESDE LA BD 
+            EmpleadoDAO.insertarEmpleadosPorDefecto();
+            empleados.addAll(EmpleadoDAO.obtenerEmpleados());
 
             clientes.addAll(ClienteDAO.obtenerClientes());
 
@@ -240,25 +245,7 @@ public class Hotel {
     // DATOS DE PRUEBA PENDIENTES DE PERSISTENCIA
     private void cargarDatosPrueba() {
 
-        empleados.add(
-            new Empleado(
-                1,
-                "Administrador",
-                "admin",
-                "1234",
-                TipoEmpleado.GERENCIA
-            )
-        );
-
-        empleados.add(
-            new Empleado(
-                2,
-                "Recepción",
-                "recepcion",
-                "1234",
-                TipoEmpleado.RECEPCION
-            )
-        );
+        // Los empleados ya no se crean aquí: se cargan con EmpleadoDAO
 
         LocalDate hoy = LocalDate.now();
 

@@ -20,6 +20,13 @@ public class Empleado {
 		this.tipo = tipo;
 	}
 
+	// Crea un empleado leído de la BD allí ya está el hash
+	public static Empleado desdeBD(int idEmpleado, String nombre, String usuario, String passwordHash, TipoEmpleado tipo) {
+		Empleado e = new Empleado(idEmpleado, nombre, usuario, "", tipo);
+		e.passwordHash = passwordHash;
+		return e;
+	}
+
 	// Convierte la contraseña en un hash SHA-256 AYUDADO POR LA IA(UNAI)
 	public static String hashear(String password) {
 		try {
