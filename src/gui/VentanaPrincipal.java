@@ -43,12 +43,11 @@ public class VentanaPrincipal extends JFrame {
 		panelResumen.add(lblOcupadas);
 		panelResumen.add(lblReservadas);
 		panelResumen.add(lblOtras);
-
 		JPanel panelArriba = new JPanel(new BorderLayout());
 		panelArriba.add(lblBienvenida, BorderLayout.NORTH);
 		panelArriba.add(panelResumen, BorderLayout.CENTER);
-
-		JPanel panelBotones = new JPanel(new GridLayout(2, 3, 10, 10));
+		JPanel panelBotones = new JPanel(new GridLayout(0, 3, 10, 10));
+		
 		panelBotones.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 		JButton btnHabitaciones = new JButton("Habitaciones");
 		JButton btnClientes = new JButton("Clientes");
@@ -61,6 +60,14 @@ public class VentanaPrincipal extends JFrame {
 		panelBotones.add(btnReservas);
 		panelBotones.add(btnCheckInOut);
 		panelBotones.add(btnFacturacion);
+
+		// BOTÓN EMPLEADOS solo lo ve gerencia 
+		if (empleado.tienePermiso(TipoEmpleado.GERENCIA)) {
+			JButton btnEmpleados = new JButton("Empleados");
+			panelBotones.add(btnEmpleados);
+			btnEmpleados.addActionListener(e -> new VentanaEmpleados(hotel.getEmpleados(), empleado));
+		}
+
 		panelBotones.add(btnCerrarSesion);
 
 		add(panelArriba, BorderLayout.NORTH);
