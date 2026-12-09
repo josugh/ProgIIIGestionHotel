@@ -79,10 +79,13 @@ public class VentanaEmpleados extends JFrame {
 		JPanel panelBotones = new JPanel(new FlowLayout());
 		JButton btnAlta = new JButton("Dar de alta");
 		JButton btnModificar = new JButton("Modificar");
+		
 		JButton btnLimpiar = new JButton("Limpiar");
+		JButton btnVolver = new JButton("Volver");
 		panelBotones.add(btnAlta);
 		panelBotones.add(btnModificar);
 		panelBotones.add(btnLimpiar);
+		panelBotones.add(btnVolver);
 
 		JPanel panelAbajo = new JPanel(new BorderLayout());
 		panelAbajo.add(panelFormulario, BorderLayout.CENTER);
@@ -94,6 +97,9 @@ public class VentanaEmpleados extends JFrame {
 		btnModificar.addActionListener(e -> modificar());
 		
 		btnLimpiar.addActionListener(e -> limpiarFormulario());
+		
+		btnVolver.addActionListener(e -> dispose());  //AYUDADDO POR LA IA    
+		//setVisible(false) /Solo la esconde; sigue ocupando recursos
 		// Al seleccionar una fila se cargan sus datos en el formulario 
 		tablaEmpleados.getSelectionModel().addListSelectionListener(e -> {
 			if (!e.getValueIsAdjusting()) {
