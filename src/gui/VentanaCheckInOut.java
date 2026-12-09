@@ -311,7 +311,7 @@ public class VentanaCheckInOut extends JFrame {
 
             h.cambiarEstado(EstadoHabitacion.LIMPIEZA);
 
-            iniciarLimpieza(h);
+    		PanelHabitaciones.iniciarLimpieza(h, reservas);
 
             JOptionPane.showMessageDialog(this,
                     "Check-out realizado correctamente."

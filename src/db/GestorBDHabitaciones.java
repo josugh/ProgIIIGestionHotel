@@ -1,11 +1,17 @@
 package db;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -22,6 +28,8 @@ import domain.TipoHabitacion;
 public class GestorBDHabitaciones {
 
 	private static final Logger LOGGER = Logger.getLogger(GestorBDHabitaciones.class.getName());
+
+	private static final String CARPETA_DATOS = "resources/data";
 
 	private static Hotel hotelCargado;
 
@@ -48,14 +56,37 @@ public class GestorBDHabitaciones {
 				+ "descripcion TEXT NOT NULL, "
 				+ "fecha_apertura TEXT NOT NULL, "
 				+ "resuelta INTEGER NOT NULL, "
+				+ "fecha_resolucion TEXT, "
+				+ "FOREIGN KEY (numero_habitacion) REFERENCES habitacion(numero) ON DELETE CASCADE)";
+		String sqlHistorial = "CREATE TABLE IF NOT EXISTS historial_tarifa ("
+				+ "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+				+ "numero_habitacion INTEGER NOT NULL, "
+				+ "precio_anterior REAL NOT NULL, "
+				+ "precio_nuevo REAL NOT NULL, "
+				+ "fecha TEXT NOT NULL, "
 				+ "FOREIGN KEY (numero_habitacion) REFERENCES habitacion(numero) ON DELETE CASCADE)";
 		try (Connection con = ConexionDB.conectar(); Statement st = con.createStatement()) {
 			st.executeUpdate(sqlHabitacion);
 			st.executeUpdate(sqlIncidencia);
+			st.executeUpdate(sqlHistorial);
+			anadirColumnaSiFalta(con, "incidencia", "fecha_resolucion", "TEXT");
 			return true;
 		} catch (SQLException e) {
 			LOGGER.log(Level.SEVERE, "No se han podido crear las tablas", e);
 			return false;
+		}
+	}
+
+	private void anadirColumnaSiFalta(Connection con, String tabla, String columna, String tipo) throws SQLException {
+		try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery("PRAGMA table_info(" + tabla + ")")) {
+			while (rs.next()) {
+				if (rs.getString("name").equals(columna)) {
+					return;
+				}
+			}
+		}
+		try (Statement st = con.createStatement()) {
+			st.executeUpdate("ALTER TABLE " + tabla + " ADD COLUMN " + columna + " " + tipo);
 		}
 	}
 
@@ -74,6 +105,8 @@ public class GestorBDHabitaciones {
 			for (IncidenciasHabitacion inc : incidencias) {
 				insertarIncidencia(inc);
 			}
+			cargarHabitacionesCSV(hotel);
+			cargarIncidenciasCSV(hotel);
 			return;
 		}
 		for (Habitacion g : guardadas) {
@@ -104,6 +137,81 @@ public class GestorBDHabitaciones {
 			h.cambiarEstado(estadoCorrecto(h, hotel));
 		}
 		guardarEstados(habitaciones);
+	}
+
+	private void cargarHabitacionesCSV(Hotel hotel) {
+		File fichero = new File(CARPETA_DATOS, "habitaciones.csv");
+		if (!fichero.exists()) {
+			return;
+		}
+		try (BufferedReader br = new BufferedReader(new FileReader(fichero, StandardCharsets.UTF_8))) {
+			br.readLine();
+			String linea;
+			while ((linea = br.readLine()) != null) {
+				if (linea.isBlank()) {
+					continue;
+				}
+				try {
+					String[] campos = linea.split(";");
+					int numero = Integer.parseInt(campos[0].trim());
+					if (hotel.buscarHabitacion(numero) != null) {
+						continue;
+					}
+					int planta = Integer.parseInt(campos[1].trim());
+					TipoHabitacion tipo = TipoHabitacion.valueOf(campos[2].trim().toUpperCase());
+					double precio = Double.parseDouble(campos[3].trim().replace(",", "."));
+					Habitacion h = new Habitacion(numero, planta, tipo, precio, EstadoHabitacion.DISPONIBLE);
+					hotel.getHabitaciones().add(h);
+					insertarHabitacion(h);
+				} catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
+					LOGGER.warning("Línea incorrecta en habitaciones.csv: " + linea);
+				}
+			}
+		} catch (IOException e) {
+			LOGGER.log(Level.SEVERE, "No se ha podido leer habitaciones.csv", e);
+		}
+	}
+
+	private void cargarIncidenciasCSV(Hotel hotel) {
+		File fichero = new File(CARPETA_DATOS, "incidencias.csv");
+		if (!fichero.exists()) {
+			return;
+		}
+		int siguienteId = 1;
+		for (IncidenciasHabitacion inc : hotel.getIncidencias()) {
+			siguienteId = Math.max(siguienteId, inc.getIdIncidencia() + 1);
+		}
+		try (BufferedReader br = new BufferedReader(new FileReader(fichero, StandardCharsets.UTF_8))) {
+			br.readLine();
+			String linea;
+			while ((linea = br.readLine()) != null) {
+				if (linea.isBlank()) {
+					continue;
+				}
+				try {
+					String[] campos = linea.split(";");
+					Habitacion h = hotel.buscarHabitacion(Integer.parseInt(campos[0].trim()));
+					if (h == null) {
+						LOGGER.warning("La habitación de esta incidencia no existe: " + linea);
+						continue;
+					}
+					String descripcion = campos[1].trim();
+					LocalDate fecha = LocalDate.parse(campos[2].trim());
+					boolean resuelta = campos[3].trim().equalsIgnoreCase("si");
+					IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteId++, h, descripcion, fecha, resuelta);
+					hotel.getIncidencias().add(inc);
+					insertarIncidencia(inc);
+					if (!resuelta && h.getEstado() != EstadoHabitacion.OCUPADA) {
+						h.cambiarEstado(EstadoHabitacion.MANTENIMIENTO);
+						guardarEstado(h);
+					}
+				} catch (NumberFormatException | DateTimeParseException | ArrayIndexOutOfBoundsException e) {
+					LOGGER.warning("Línea incorrecta en incidencias.csv: " + linea);
+				}
+			}
+		} catch (IOException e) {
+			LOGGER.log(Level.SEVERE, "No se ha podido leer incidencias.csv", e);
+		}
 	}
 
 	private EstadoHabitacion estadoCorrecto(Habitacion h, Hotel hotel) {
@@ -179,17 +287,22 @@ public class GestorBDHabitaciones {
 
 	public List<IncidenciasHabitacion> cargarIncidencias(List<Habitacion> habitaciones) {
 		List<IncidenciasHabitacion> lista = new ArrayList<>();
-		String sql = "SELECT id, numero_habitacion, descripcion, fecha_apertura, resuelta FROM incidencia ORDER BY id";
+		String sql = "SELECT id, numero_habitacion, descripcion, fecha_apertura, resuelta, fecha_resolucion FROM incidencia ORDER BY id";
 		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
 			while (rs.next()) {
 				Habitacion h = buscar(habitaciones, rs.getInt("numero_habitacion"));
 				if (h != null) {
-					lista.add(new IncidenciasHabitacion(
+					IncidenciasHabitacion inc = new IncidenciasHabitacion(
 							rs.getInt("id"),
 							h,
 							rs.getString("descripcion"),
 							LocalDate.parse(rs.getString("fecha_apertura")),
-							rs.getInt("resuelta") == 1));
+							rs.getInt("resuelta") == 1);
+					String fechaResolucion = rs.getString("fecha_resolucion");
+					if (fechaResolucion != null) {
+						inc.setFechaResolucion(LocalDate.parse(fechaResolucion));
+					}
+					lista.add(inc);
 				}
 			}
 		} catch (SQLException e) {
@@ -224,14 +337,31 @@ public class GestorBDHabitaciones {
 	}
 
 	public boolean modificarHabitacion(Habitacion h) {
+		String sqlHistorial = "INSERT INTO historial_tarifa (numero_habitacion, precio_anterior, precio_nuevo, fecha) "
+				+ "SELECT numero, precio_noche, ?, ? FROM habitacion WHERE numero = ? AND precio_noche <> ?";
 		String sql = "UPDATE habitacion SET planta = ?, tipo = ?, precio_noche = ?, estado = ? WHERE numero = ?";
-		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
-			ps.setInt(1, h.getPlanta());
-			ps.setString(2, h.getTipo().name());
-			ps.setDouble(3, h.getPrecioNoche());
-			ps.setString(4, h.getEstado().name());
-			ps.setInt(5, h.getNumero());
-			return ps.executeUpdate() == 1;
+		try (Connection con = ConexionDB.conectar();
+				PreparedStatement psHistorial = con.prepareStatement(sqlHistorial);
+				PreparedStatement ps = con.prepareStatement(sql)) {
+			con.setAutoCommit(false);
+			try {
+				psHistorial.setDouble(1, h.getPrecioNoche());
+				psHistorial.setString(2, LocalDate.now().toString());
+				psHistorial.setInt(3, h.getNumero());
+				psHistorial.setDouble(4, h.getPrecioNoche());
+				psHistorial.executeUpdate();
+				ps.setInt(1, h.getPlanta());
+				ps.setString(2, h.getTipo().name());
+				ps.setDouble(3, h.getPrecioNoche());
+				ps.setString(4, h.getEstado().name());
+				ps.setInt(5, h.getNumero());
+				int filas = ps.executeUpdate();
+				con.commit();
+				return filas == 1;
+			} catch (SQLException e) {
+				con.rollback();
+				throw e;
+			}
 		} catch (SQLException e) {
 			LOGGER.log(Level.SEVERE, "Error al modificar la habitación " + h.getNumero(), e);
 			return false;
@@ -264,25 +394,59 @@ public class GestorBDHabitaciones {
 	}
 
 	public int actualizarPrecioPorTipo(TipoHabitacion tipo, double precio) {
+		String sqlHistorial = "INSERT INTO historial_tarifa (numero_habitacion, precio_anterior, precio_nuevo, fecha) "
+				+ "SELECT numero, precio_noche, ?, ? FROM habitacion WHERE tipo = ? AND precio_noche <> ?";
 		String sql = "UPDATE habitacion SET precio_noche = ? WHERE tipo = ?";
-		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
-			ps.setDouble(1, precio);
-			ps.setString(2, tipo.name());
-			return ps.executeUpdate();
+		try (Connection con = ConexionDB.conectar();
+				PreparedStatement psHistorial = con.prepareStatement(sqlHistorial);
+				PreparedStatement ps = con.prepareStatement(sql)) {
+			con.setAutoCommit(false);
+			try {
+				psHistorial.setDouble(1, precio);
+				psHistorial.setString(2, LocalDate.now().toString());
+				psHistorial.setString(3, tipo.name());
+				psHistorial.setDouble(4, precio);
+				psHistorial.executeUpdate();
+				ps.setDouble(1, precio);
+				ps.setString(2, tipo.name());
+				int filas = ps.executeUpdate();
+				con.commit();
+				return filas;
+			} catch (SQLException e) {
+				con.rollback();
+				throw e;
+			}
 		} catch (SQLException e) {
 			LOGGER.log(Level.SEVERE, "Error al cambiar las tarifas", e);
 			return 0;
 		}
 	}
 
+	public List<Object[]> cargarHistorialTarifas(Habitacion h) {
+		List<Object[]> filas = new ArrayList<>();
+		String sql = "SELECT fecha, precio_anterior, precio_nuevo FROM historial_tarifa WHERE numero_habitacion = ? ORDER BY id DESC";
+		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setInt(1, h.getNumero());
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					filas.add(new Object[] { rs.getString("fecha"), rs.getDouble("precio_anterior"), rs.getDouble("precio_nuevo") });
+				}
+			}
+		} catch (SQLException e) {
+			LOGGER.log(Level.SEVERE, "Error al cargar el historial de tarifas de la habitación " + h.getNumero(), e);
+		}
+		return filas;
+	}
+
 	public boolean insertarIncidencia(IncidenciasHabitacion inc) {
-		String sql = "INSERT INTO incidencia (id, numero_habitacion, descripcion, fecha_apertura, resuelta) VALUES (?, ?, ?, ?, ?)";
+		String sql = "INSERT INTO incidencia (id, numero_habitacion, descripcion, fecha_apertura, resuelta, fecha_resolucion) VALUES (?, ?, ?, ?, ?, ?)";
 		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setInt(1, inc.getIdIncidencia());
 			ps.setInt(2, inc.getHabitacion().getNumero());
 			ps.setString(3, inc.getDescripcion());
 			ps.setString(4, inc.getFechaApertura().toString());
 			ps.setInt(5, inc.isResuelta() ? 1 : 0);
+			ps.setString(6, inc.getFechaResolucion() == null ? null : inc.getFechaResolucion().toString());
 			ps.executeUpdate();
 			return true;
 		} catch (SQLException e) {
@@ -292,12 +456,37 @@ public class GestorBDHabitaciones {
 	}
 
 	public boolean resolverIncidencia(IncidenciasHabitacion inc) {
-		String sql = "UPDATE incidencia SET resuelta = 1 WHERE id = ?";
+		String sql = "UPDATE incidencia SET resuelta = 1, fecha_resolucion = ? WHERE id = ?";
+		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
+			LocalDate fecha = inc.getFechaResolucion() == null ? LocalDate.now() : inc.getFechaResolucion();
+			ps.setString(1, fecha.toString());
+			ps.setInt(2, inc.getIdIncidencia());
+			return ps.executeUpdate() == 1;
+		} catch (SQLException e) {
+			LOGGER.log(Level.SEVERE, "Error al resolver la incidencia " + inc.getIdIncidencia(), e);
+			return false;
+		}
+	}
+
+	public boolean modificarIncidencia(IncidenciasHabitacion inc) {
+		String sql = "UPDATE incidencia SET descripcion = ? WHERE id = ?";
+		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setString(1, inc.getDescripcion());
+			ps.setInt(2, inc.getIdIncidencia());
+			return ps.executeUpdate() == 1;
+		} catch (SQLException e) {
+			LOGGER.log(Level.SEVERE, "Error al modificar la incidencia " + inc.getIdIncidencia(), e);
+			return false;
+		}
+	}
+
+	public boolean borrarIncidencia(IncidenciasHabitacion inc) {
+		String sql = "DELETE FROM incidencia WHERE id = ?";
 		try (Connection con = ConexionDB.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
 			ps.setInt(1, inc.getIdIncidencia());
 			return ps.executeUpdate() == 1;
 		} catch (SQLException e) {
-			LOGGER.log(Level.SEVERE, "Error al resolver la incidencia " + inc.getIdIncidencia(), e);
+			LOGGER.log(Level.SEVERE, "Error al borrar la incidencia " + inc.getIdIncidencia(), e);
 			return false;
 		}
 	}
