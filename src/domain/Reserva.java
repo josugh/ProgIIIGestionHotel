@@ -26,20 +26,17 @@ public class Reserva {
                    int numeroHuespedes) {
 
         if (cliente == null) {
-            throw new IllegalArgumentException(
-                "La reserva debe tener un cliente.");
+            throw new IllegalArgumentException("La reserva debe tener un cliente.");
         }
 
         if (habitacion == null) {
-            throw new IllegalArgumentException(
-                "La reserva debe tener una habitación.");
+            throw new IllegalArgumentException("La reserva debe tener una habitación.");
         }
 
         validarFechas(fechaEntrada, fechaSalida);
 
         if (numeroHuespedes <= 0) {
-            throw new IllegalArgumentException(
-                "El número de huéspedes debe ser mayor que cero.");
+            throw new IllegalArgumentException("El número de huéspedes debe ser mayor que cero.");
         }
 
         this.idReserva = idReserva;
@@ -54,13 +51,11 @@ public class Reserva {
     private void validarFechas(LocalDate entrada, LocalDate salida) {
 
         if (entrada == null || salida == null) {
-            throw new IllegalArgumentException(
-                "Las fechas no pueden estar vacías.");
+            throw new IllegalArgumentException("Las fechas no pueden estar vacías.");
         }
 
         if (!salida.isAfter(entrada)) {
-            throw new IllegalArgumentException(
-                "La fecha de salida debe ser posterior a la entrada.");
+            throw new IllegalArgumentException("La fecha de salida debe ser posterior a la entrada.");
         }
     }
 
@@ -133,18 +128,16 @@ public class Reserva {
     public Factura generarFactura() {
 
         if (factura == null) {
-
-            double importeHabitacion =
-                    calcularNoches() * habitacion.getPrecioNoche();
-
+            double importeHabitacion = calcularNoches() * habitacion.getPrecioNoche();
             double importeExtras = 0;
 
             for (ConsumoHabitacion consumo : consumos) {
                 importeExtras += consumo.calcularSubtotal();
             }
 
-            factura = new Factura(idReserva, this, LocalDate.now(),
-                    importeHabitacion, importeExtras, 0);
+            // Los clientes frecuentes tienen descuento automático
+            double descuento = cliente.esClienteFrecuente() ? Configuracion.descuentoFrecuente() : 0;
+            factura = new Factura(idReserva, this, LocalDate.now(), importeHabitacion, importeExtras, descuento);
         }
 
         return factura;
@@ -152,6 +145,10 @@ public class Reserva {
 
     public Factura getFactura() {
         return factura;
+    }
+    
+    public void setFactura(Factura factura) {
+        this.factura = factura;
     }
 
     public List<ConsumoHabitacion> getConsumos() {
@@ -197,8 +194,7 @@ public class Reserva {
     public void setNumeroHuespedes(int numeroHuespedes) {
 
         if (numeroHuespedes <= 0) {
-            throw new IllegalArgumentException(
-                "El número de huéspedes debe ser mayor que cero.");
+            throw new IllegalArgumentException("El número de huéspedes debe ser mayor que cero.");
         }
 
         this.numeroHuespedes = numeroHuespedes;
@@ -211,8 +207,7 @@ public class Reserva {
     public void setEstadoReserva(EstadoReserva estadoReserva) {
 
         if (estadoReserva == null) {
-            throw new IllegalArgumentException(
-                "El estado de la reserva no puede estar vacío.");
+            throw new IllegalArgumentException("El estado de la reserva no puede estar vacío.");
         }
 
         this.estadoReserva = estadoReserva;

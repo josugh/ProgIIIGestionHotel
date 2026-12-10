@@ -22,15 +22,13 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
-import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
 import domain.Cliente;
 import db.ClienteDAO;
-import db.CrearTablas;
 
-public class VentanaClientes extends JFrame {
+public class VentanaClientes extends JFrame implements Refrescable {
 
     private static final long serialVersionUID = 1L;
 
@@ -52,21 +50,6 @@ public class VentanaClientes extends JFrame {
     private int siguienteId = 1;
 
     // CONSTRUCTOR
-    public VentanaClientes() {
-        this(cargarClientes());
-    }
-
-    private static List<Cliente> cargarClientes() {
-        try {
-            CrearTablas.crearTablas();
-            return ClienteDAO.obtenerClientes();
-        } catch (SQLException e) {
-            throw new IllegalStateException(
-                "No se pueden cargar los clientes", e
-            );
-        }
-    }
-
     public VentanaClientes(List<Cliente> clientes) {
 
         this.clientes = clientes;
@@ -83,6 +66,11 @@ public class VentanaClientes extends JFrame {
         setLocationRelativeTo(null);
 
         inicializarComponentes();
+        mostrarClientes();
+    }
+
+    @Override
+    public void refrescar() {
         mostrarClientes();
     }
 
@@ -306,24 +294,22 @@ public class VentanaClientes extends JFrame {
             if (nombre.isEmpty() || apellidos.isEmpty()
                     || dni.isEmpty()) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Nombre, apellidos y DNI son obligatorios.",
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                Estilo.error(this, "Nombre, apellidos y DNI son obligatorios.");
+
+                continue;
+            }
+            
+            String errorDatos = Cliente.comprobarDatos(dni, telefono, email);
+            if (errorDatos != null) {
+
+                Estilo.error(this, errorDatos);
 
                 continue;
             }
 
             if (existeDni(dni, -1)) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Ya existe un cliente con ese DNI.",
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                Estilo.error(this, "Ya existe un cliente con ese DNI.");
 
                 continue;
             }
@@ -364,11 +350,9 @@ public class VentanaClientes extends JFrame {
             }
 
             mostrarClientes();
+            Refrescable.refrescarVentanas(this);
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Cliente añadido correctamente."
-            );
+            Estilo.info(this, "Cliente añadido correctamente.");
 
             return;
         }
@@ -434,24 +418,20 @@ public class VentanaClientes extends JFrame {
             if (nombre.isEmpty() || apellidos.isEmpty()
                     || dni.isEmpty()) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Nombre, apellidos y DNI son obligatorios.",
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                Estilo.error(this, "Nombre, apellidos y DNI son obligatorios.");
 
                 continue;
             }
+            
+            String errorDatos = Cliente.comprobarDatos(dni,txtTelefono.getText().trim(), txtEmail.getText().trim());
+                if (errorDatos != null) {
+                    Estilo.error(this, errorDatos);
+                    continue;
+                }
 
             if (existeDni(dni, cliente.getIdCliente())) {
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Ese DNI pertenece a otro cliente.",
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-                );
+                Estilo.error(this, "Ese DNI pertenece a otro cliente.");
 
                 continue;
             }
@@ -493,11 +473,9 @@ public class VentanaClientes extends JFrame {
             }
 
             mostrarClientes();
+            Refrescable.refrescarVentanas(this);
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Cliente modificado correctamente."
-            );
+            Estilo.info(this, "Cliente modificado correctamente.");
 
             return;
         }
@@ -534,16 +512,22 @@ public class VentanaClientes extends JFrame {
 
             } catch (SQLException e) {
 
+                // Un cliente con reservas no se puede borrar
+                if (e.getMessage() != null
+                        && e.getMessage().contains("FOREIGN KEY")) {
+
+                    Estilo.error(this, "No se puede eliminar el cliente porque tiene reservas.");
+
+                    return;
+                }
+
                 mostrarError("eliminar", e);
                 return;
             }
 
             mostrarClientes();
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Cliente eliminado correctamente."
-            );
+            Estilo.info(this, "Cliente eliminado correctamente.");
         }
     }
 
@@ -551,13 +535,7 @@ public class VentanaClientes extends JFrame {
     private void mostrarError(
             String operacion, SQLException e) {
 
-        JOptionPane.showMessageDialog(
-            this,
-            "No se ha podido " + operacion
-                + " el cliente: " + e.getMessage(),
-            "Error",
-            JOptionPane.ERROR_MESSAGE
-        );
+        Estilo.error(this, "No se ha podido " + operacion + " el cliente: " + e.getMessage());
     }
 
     // BUSCAR CLIENTES
@@ -600,12 +578,7 @@ public class VentanaClientes extends JFrame {
 
         if (filaVista == -1) {
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Selecciona primero un cliente.",
-                "Aviso",
-                JOptionPane.WARNING_MESSAGE
-            );
+            Estilo.aviso(this, "Selecciona primero un cliente.");
 
             return null;
         }
@@ -631,16 +604,5 @@ public class VentanaClientes extends JFrame {
         }
 
         return null;
-    }
-
-    // MAIN PARA PROBAR LA VENTANA
-    public static void main(String[] args) {
-
-        SwingUtilities.invokeLater(() -> {
-
-            VentanaClientes ventana = new VentanaClientes();
-            ventana.setVisible(true);
-
-        });
     }
 }

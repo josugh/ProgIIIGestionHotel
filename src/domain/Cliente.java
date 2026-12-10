@@ -27,6 +27,42 @@ public class Cliente {
         this.clienteFrecuente = false;
     }
 
+    // Comprobar el DNI (o NIE), el teléfono y el email.
+    // Devuelve el error encontrado o null si todo es correcto.
+    public static String comprobarDatos(String dni, String telefono, String email) {
+
+        if (!dniValido(dni)) {
+            return "El DNI no es válido (8 números y la letra correcta).";
+        }
+
+        if (!telefono.isEmpty() && !telefono.matches("[6789]\\d{8}")) {
+            return "El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.";
+        }
+
+        if (!email.isEmpty()& !email.matches("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+")) {
+            return "El email no tiene un formato válido.";
+        }
+
+        return null;
+    }
+
+    public static boolean dniValido(String dni) {
+
+        String texto = dni.trim().toUpperCase();
+
+        // Un NIE empieza por X, Y o Z, que valen 0, 1 y 2
+        if (texto.matches("[XYZ]\\d{7}[A-Z]")) {
+            texto = "XYZ".indexOf(texto.charAt(0)) + texto.substring(1);
+        }
+
+        if (!texto.matches("\\d{8}[A-Z]")) {
+            return false;
+        }
+
+        String letras = "TRWAGMYFPDXBNJZSQVHLCKE";
+        int numero = Integer.parseInt(texto.substring(0, 8));
+        return letras.charAt(numero % 23) == texto.charAt(8);
+    }
     
     public String mostrarInformacion() {
         return nombre + " " + apellidos;

@@ -1,8 +1,14 @@
 package hilos;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import domain.Hotel;
 
 public class HiloCargaDatos extends Thread {
+
+    private static final Logger LOGGER =
+            Logger.getLogger(HiloCargaDatos.class.getName());
 
     private Hotel hotel;
     private Exception error;
@@ -12,18 +18,17 @@ public class HiloCargaDatos extends Thread {
 
         try {
 
-            System.out.println("Iniciando carga de datos...");
+            LOGGER.info("Iniciando carga de datos...");
 
             hotel = new Hotel();
 
-            System.out.println("Datos cargados correctamente");
+            LOGGER.info("Datos cargados correctamente");
 
         } catch (Exception e) {
 
             error = e;
 
-            System.out.println("Error al cargar los datos: "
-                    + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error al cargar los datos", e);
         }
     }
 

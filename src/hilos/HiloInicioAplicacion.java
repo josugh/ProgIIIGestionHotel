@@ -1,11 +1,16 @@
 package hilos;
 
+import java.util.logging.Logger;
+
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import gui.VentanaLogin;
 
 public class HiloInicioAplicacion extends Thread {
+
+    private static final Logger LOGGER =
+            Logger.getLogger(HiloInicioAplicacion.class.getName());
 
     private HiloCargaDatos hiloCarga;
 
@@ -18,7 +23,7 @@ public class HiloInicioAplicacion extends Thread {
 
         try {
 
-            System.out.println("Esperando a que se carguen los datos...");
+            LOGGER.info("Esperando a que se carguen los datos...");
 
             hiloCarga.join();
 
@@ -37,7 +42,7 @@ public class HiloInicioAplicacion extends Thread {
                 return;
             }
 
-            System.out.println("Abriendo la aplicación...");
+            LOGGER.info("Abriendo la aplicación...");
 
             SwingUtilities.invokeLater(() ->
                 new VentanaLogin(hiloCarga.getHotel())
@@ -47,7 +52,7 @@ public class HiloInicioAplicacion extends Thread {
 
             Thread.currentThread().interrupt();
 
-            System.out.println("Inicio interrumpido");
+            LOGGER.warning("Inicio interrumpido");
         }
     }
 }
