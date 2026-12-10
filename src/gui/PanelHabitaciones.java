@@ -2,6 +2,7 @@ package gui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.KeyAdapter;
@@ -13,8 +14,8 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
@@ -36,10 +38,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
-import db.GestorBDHabitaciones;
+import db.HabitacionesDAO;
+import db.IncidenciaDAO;
 import domain.AsignacionHabitaciones;
 import domain.BusquedaHabitaciones;
-import domain.Empleado;
 import domain.Empleado;
 import domain.EstadoHabitacion;
 import domain.Habitacion;
@@ -49,12 +51,11 @@ import domain.Reserva;
 import domain.TipoEmpleado;
 import domain.TipoHabitacion;
 
-public class PanelHabitaciones extends JFrame {
+public class PanelHabitaciones extends JFrame implements Refrescable {
 
 	private static final long serialVersionUID = 1L;
 
 	private static final String CARPETA_EXPORTACION = "exportaciones";
-	private GestorBDHabitaciones gestorBD;
 	private Hotel hotel;
 	private List<Habitacion> habitaciones;
 	private List<Habitacion> visibles = new ArrayList<>();
@@ -70,24 +71,16 @@ public class PanelHabitaciones extends JFrame {
 	private JProgressBar barraProgreso;
 	private JButton btnExportar;
 
-	public PanelHabitaciones() {
-		this(new Hotel(), new Empleado(0, "Prueba", "prueba", "prueba", TipoEmpleado.GERENCIA));
-	}
-
 	public PanelHabitaciones(Hotel hotel, Empleado empleado) {
 		this.hotel = hotel;
 		this.habitaciones = hotel.getHabitaciones();
 		this.incidencias = hotel.getIncidencias();
 		this.puedeGestionar = empleado.tienePermiso(TipoEmpleado.ADMINISTRACION);
-		this.gestorBD = new GestorBDHabitaciones();
-		gestorBD.cargarEn(hotel);
-    
 		for (IncidenciasHabitacion inc : incidencias) {
 			siguienteIdIncidencia = Math.max(siguienteIdIncidencia, inc.getIdIncidencia() + 1);
 		}
-    
 		setTitle("Habitaciones");
-		setSize(960, 560);
+		setSize(960, 600);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
@@ -130,7 +123,7 @@ public class PanelHabitaciones extends JFrame {
 			}
 		});
 
-		JPanel panelBotones = new JPanel(new GridLayout(2, 4, 5, 5));
+		JPanel panelBotones = new JPanel(new GridLayout(3, 3, 5, 5));
 		panelBotones.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 		JButton btnAnadir = new JButton("Añadir");
 		JButton btnEditar = new JButton("Editar");
@@ -138,6 +131,7 @@ public class PanelHabitaciones extends JFrame {
 		JButton btnTarifas = new JButton("Tarifas");
 		JButton btnIncidencia = new JButton("Nueva incidencia");
 		JButton btnVerIncidencias = new JButton("Ver incidencias");
+		JButton btnHistorial = new JButton("Historial tarifas");
 		JButton btnGrupo = new JButton("Buscar para grupo");
 		btnExportar = new JButton("Exportar CSV");
 		panelBotones.add(btnAnadir);
@@ -146,6 +140,7 @@ public class PanelHabitaciones extends JFrame {
 		panelBotones.add(btnTarifas);
 		panelBotones.add(btnIncidencia);
 		panelBotones.add(btnVerIncidencias);
+		panelBotones.add(btnHistorial);
 		panelBotones.add(btnGrupo);
 		panelBotones.add(btnExportar);
 
@@ -209,6 +204,7 @@ public class PanelHabitaciones extends JFrame {
 		btnTarifas.addActionListener(e -> cambiarTarifas());
 		btnIncidencia.addActionListener(e -> nuevaIncidencia());
 		btnVerIncidencias.addActionListener(e -> verIncidencias());
+		btnHistorial.addActionListener(e -> verHistorialTarifas());
 		btnGrupo.addActionListener(e -> buscarParaGrupo());
 		btnExportar.addActionListener(e -> exportarCSV());
 
@@ -216,19 +212,30 @@ public class PanelHabitaciones extends JFrame {
 			@Override
 			public void windowActivated(WindowEvent e) {
 				cargarTabla();
-				gestorBD.guardarEstados(habitaciones);
 			}
 		});
-
-		if (!gestorBD.isDisponible()) {
-			SwingUtilities.invokeLater(() -> Estilo.aviso(this, "No se ha podido conectar con la base de datos. Los cambios no se guardarán."));
-		}
 
 		cargarTabla();
 	}
 
-	public void actualizar() {
+	@Override
+	public void refrescar() {
 		cargarTabla();
+	}
+
+	private interface OperacionBD {
+		void ejecutar() throws SQLException;
+	}
+
+	private boolean guardarEnBD(OperacionBD operacion) {
+		try {
+			operacion.ejecutar();
+			Refrescable.refrescarVentanas(this);
+			return true;
+		} catch (SQLException e) {
+			Estilo.error(this, "No se ha podido guardar en la base de datos: " + e.getMessage());
+			return false;
+		}
 	}
 
 	private void cargarTabla() {
@@ -247,8 +254,8 @@ public class PanelHabitaciones extends JFrame {
 		modelo.setRowCount(0);
 		for (Habitacion h : visibles) {
 			String textoEstado = h.getEstado().toString();
-			if (HiloLimpieza.estaEnLimpieza(h)) {
-				textoEstado += " (" + HiloLimpieza.segundosRestantes(h) + " s)";
+			if (hilos.HiloLimpieza.estaEnLimpieza(h)) {
+				textoEstado += " (" + hilos.HiloLimpieza.segundosRestantes(h) + " s)";
 			}
 			modelo.addRow(new Object[] { h.getNumero(), h.getPlanta(), h.getTipo(), h.getTipo().getCapacidad() + " pers.", Estilo.euros(h.getPrecioNoche()), textoEstado });
 		}
@@ -323,11 +330,14 @@ public class PanelHabitaciones extends JFrame {
 
 	private void anadir() {
 		Habitacion nueva = formulario(null);
-		if (nueva != null) {
-			habitaciones.add(nueva);
-			gestorBD.insertarHabitacion(nueva);
-			cargarTabla();
+		if (nueva == null) {
+			return;
 		}
+		if (!guardarEnBD(() -> HabitacionesDAO.insertarHabitacion(nueva))) {
+			return;
+		}
+		habitaciones.add(nueva);
+		cargarTabla();
 	}
 
 	private void editar() {
@@ -342,7 +352,7 @@ public class PanelHabitaciones extends JFrame {
 		h.setPlanta(datos.getPlanta());
 		h.setTipo(datos.getTipo());
 		h.actualizarPrecio(datos.getPrecioNoche());
-		gestorBD.modificarHabitacion(h);
+		guardarEnBD(() -> HabitacionesDAO.modificarHabitacion(h));
 		cargarTabla();
 	}
 
@@ -355,12 +365,21 @@ public class PanelHabitaciones extends JFrame {
 			Estilo.error(this, "La habitación " + h.getNumero() + " tiene reservas activas y no se puede eliminar.");
 			return;
 		}
-		if (Estilo.confirmar(this, "¿Eliminar la habitación " + h.getNumero() + " y sus incidencias?")) {
-			incidencias.removeIf(inc -> inc.getHabitacion() == h);
-			habitaciones.remove(h);
-			gestorBD.borrarHabitacion(h);
-			cargarTabla();
+		for (Reserva r : hotel.getReservas()) {
+			if (r.getHabitacion() == h) {
+				Estilo.error(this, "La habitación " + h.getNumero() + " aparece en reservas anteriores y no se puede eliminar.");
+				return;
+			}
 		}
+		if (!Estilo.confirmar(this, "¿Eliminar la habitación " + h.getNumero() + " y sus incidencias?")) {
+			return;
+		}
+		if (!guardarEnBD(() -> HabitacionesDAO.eliminarHabitacion(h.getNumero()))) {
+			return;
+		}
+		incidencias.removeIf(inc -> inc.getHabitacion() == h);
+		habitaciones.remove(h);
+		cargarTabla();
 	}
 
 	private void cambiarTarifas() {
@@ -390,17 +409,17 @@ public class PanelHabitaciones extends JFrame {
 				cambiadas++;
 			}
 		}
-		gestorBD.actualizarPrecioPorTipo(tipo, precio);
+		guardarEnBD(() -> HabitacionesDAO.actualizarPrecioPorTipo(tipo, precio));
 		cargarTabla();
 		Estilo.info(this, "Se ha cambiado el precio de " + cambiadas + " habitaciones de tipo " + tipo + ".");
 	}
 
 	public static void iniciarLimpieza(Habitacion h) {
-		HiloLimpieza.iniciar(h);
+		hilos.HiloLimpieza.iniciar(h);
 	}
-	
+
 	public static void iniciarLimpieza(Habitacion h, List<Reserva> reservas) {
-		HiloLimpieza.iniciar(h, reservas);
+		hilos.HiloLimpieza.iniciar(h, reservas);
 	}
 
 	private void nuevaIncidencia() {
@@ -412,27 +431,29 @@ public class PanelHabitaciones extends JFrame {
 			Estilo.error(this, "No se puede poner en mantenimiento una habitación ocupada.");
 			return;
 		}
-		if (HiloLimpieza.estaEnLimpieza(h)) {
+		if (hilos.HiloLimpieza.estaEnLimpieza(h)) {
 			Estilo.aviso(this, "La habitación " + h.getNumero() + " se está limpiando. Espera a que termine.");
 			return;
 		}
-		if (h.getEstado() == EstadoHabitacion.RESERVADA && !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
+		if (h.getEstado() == EstadoHabitacion.RESERVADA
+				&& !Estilo.confirmar(this, "La habitación " + h.getNumero() + " está reservada. ¿Ponerla igualmente en mantenimiento?")) {
 			return;
 		}
-		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);	
-    if (texto == null) {
+		String texto = JOptionPane.showInputDialog(this, "Describe la incidencia de la habitación " + h.getNumero() + ":", "Nueva incidencia", JOptionPane.QUESTION_MESSAGE);
+		if (texto == null) {
 			return;
-		}		
-    if (texto.trim().isEmpty()) {
+		}
+		if (texto.trim().isEmpty()) {
 			Estilo.error(this, "La descripción no puede estar vacía.");
 			return;
 		}
-		
-    IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
+		IncidenciasHabitacion inc = new IncidenciasHabitacion(siguienteIdIncidencia++, h, texto.trim(), LocalDate.now(), false);
 		inc.abrir();
 		incidencias.add(inc);
-		gestorBD.insertarIncidencia(inc);
-		gestorBD.modificarHabitacion(h);
+		guardarEnBD(() -> {
+			IncidenciaDAO.insertarIncidencia(inc);
+			HabitacionesDAO.guardarEstado(h);
+		});
 		cargarTabla();
 	}
 
@@ -469,7 +490,7 @@ public class PanelHabitaciones extends JFrame {
 				return;
 			}
 			inc.resolver();
-			gestorBD.resolverIncidencia(inc);
+			guardarEnBD(() -> IncidenciaDAO.resolverIncidencia(inc));
 		} else if (opcion == 1) {
 			String texto = (String) JOptionPane.showInputDialog(this, "Nueva descripción:", "Editar incidencia", JOptionPane.PLAIN_MESSAGE, null, null, inc.getDescripcion());
 			if (texto == null) {
@@ -480,20 +501,20 @@ public class PanelHabitaciones extends JFrame {
 				return;
 			}
 			inc.setDescripcion(texto.trim());
-			gestorBD.modificarIncidencia(inc);
+			guardarEnBD(() -> IncidenciaDAO.modificarIncidencia(inc));
 			return;
 		} else {
 			if (!Estilo.confirmar(this, "¿Eliminar la incidencia \"" + inc.getDescripcion() + "\"?")) {
 				return;
 			}
 			incidencias.remove(inc);
-			gestorBD.borrarIncidencia(inc);
+			guardarEnBD(() -> IncidenciaDAO.eliminarIncidencia(inc.getIdIncidencia()));
 		}
 		recalcularEstado(h);
-		gestorBD.modificarHabitacion(h);
+		guardarEnBD(() -> HabitacionesDAO.guardarEstado(h));
 		cargarTabla();
 	}
-	
+
 	private void recalcularEstado(Habitacion h) {
 		for (IncidenciasHabitacion inc : incidencias) {
 			if (inc.getHabitacion() == h && !inc.isResuelta()) {
@@ -509,29 +530,61 @@ public class PanelHabitaciones extends JFrame {
 		}
 	}
 
+	private void verHistorialTarifas() {
+		Habitacion h = seleccionada();
+		if (h == null) {
+			return;
+		}
+		List<Object[]> filas;
+		try {
+			filas = HabitacionesDAO.obtenerHistorialTarifas(h.getNumero());
+		} catch (SQLException e) {
+			Estilo.error(this, "No se ha podido leer el historial: " + e.getMessage());
+			return;
+		}
+		if (filas.isEmpty()) {
+			Estilo.info(this, "La habitación " + h.getNumero() + " no ha cambiado de precio.");
+			return;
+		}
+		DefaultTableModel modeloHistorial = new DefaultTableModel(new String[] { "Fecha", "Precio anterior", "Precio nuevo", "Diferencia" }, 0) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isCellEditable(int row, int column) {
+				return false;
+			}
+		};
+		for (Object[] fila : filas) {
+			double anterior = (double) fila[1];
+			double nuevo = (double) fila[2];
+			String diferencia = (nuevo > anterior ? "+" : "") + Estilo.euros(nuevo - anterior);
+			modeloHistorial.addRow(new Object[] { fila[0], Estilo.euros(anterior), Estilo.euros(nuevo), diferencia });
+		}
+		JTable tablaHistorial = new JTable(modeloHistorial);
+		tablaHistorial.setRowHeight(22);
+		JScrollPane scroll = new JScrollPane(tablaHistorial);
+		scroll.setPreferredSize(new Dimension(420, 160));
+		JOptionPane.showMessageDialog(this, scroll, "Historial de tarifas de la habitación " + h.getNumero(), JOptionPane.PLAIN_MESSAGE);
+	}
+
 	private void buscarParaGrupo() {
 		JTextField txtPersonas = new JTextField("4");
-		JTextField txtEntrada = new JTextField(LocalDate.now().toString());
-		JTextField txtSalida = new JTextField(LocalDate.now().plusDays(1).toString());
-		Object[] campos = { "Número de personas:", txtPersonas, "Entrada (AAAA-MM-DD):", txtEntrada, "Salida (AAAA-MM-DD):", txtSalida };
+		JSpinner selEntrada = Estilo.selectorFecha(LocalDate.now());
+		JSpinner selSalida = Estilo.selectorFecha(LocalDate.now().plusDays(1));
+		Object[] campos = { "Número de personas:", txtPersonas, "Entrada:", selEntrada, "Salida:", selSalida };
 		int opcion = JOptionPane.showConfirmDialog(this, campos, "Buscar habitaciones para un grupo", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 		if (opcion != JOptionPane.OK_OPTION) {
 			return;
 		}
 		int personas;
-		LocalDate entrada;
-		LocalDate salida;
 		try {
 			personas = Integer.parseInt(txtPersonas.getText().trim());
-			entrada = LocalDate.parse(txtEntrada.getText().trim());
-			salida = LocalDate.parse(txtSalida.getText().trim());
 		} catch (NumberFormatException e) {
 			Estilo.error(this, "El número de personas tiene que ser un número entero.");
 			return;
-		} catch (DateTimeParseException e) {
-			Estilo.error(this, "Escribe las fechas con el formato AAAA-MM-DD.");
-			return;
 		}
+		LocalDate entrada = Estilo.leerFecha(selEntrada);
+		LocalDate salida = Estilo.leerFecha(selSalida);
 		if (personas < 2) {
 			Estilo.error(this, "Un grupo tiene que ser de al menos 2 personas.");
 			return;
@@ -610,9 +663,5 @@ public class PanelHabitaciones extends JFrame {
 			barraProgreso.setValue(progreso);
 			barraProgreso.setString("Exportando " + hechas + " de " + total);
 		});
-	}
-
-	public static void main(String[] args) {
-		SwingUtilities.invokeLater(() -> new PanelHabitaciones().setVisible(true));
 	}
 }

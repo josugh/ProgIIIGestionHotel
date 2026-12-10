@@ -1,20 +1,24 @@
-package gui;
+package hilos;
 
-import java.awt.Window;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.SwingUtilities;
 
-import db.GestorBDHabitaciones;
+import domain.Configuracion;
 import domain.EstadoHabitacion;
 import domain.Habitacion;
 import domain.Reserva;
 
 public class HiloLimpieza extends Thread {
 
-	public static final int SEGUNDOS_LIMPIEZA = 10;
+	public static final int SEGUNDOS_LIMPIEZA = Configuracion.segundosLimpieza();
+
+	private static final Logger LOGGER = Logger.getLogger(HiloLimpieza.class.getName());
 
 	private static final Map<Integer, Integer> EN_LIMPIEZA = new HashMap<>();
 
@@ -40,7 +44,7 @@ public class HiloLimpieza extends Thread {
 			EN_LIMPIEZA.put(h.getNumero(), SEGUNDOS_LIMPIEZA);
 		}
 		h.cambiarEstado(EstadoHabitacion.LIMPIEZA);
-		new GestorBDHabitaciones().guardarEstado(h);
+		guardarEstado(h);
 		new HiloLimpieza(h, reservas).start();
 		actualizarVentanas();
 		return true;
@@ -82,7 +86,7 @@ public class HiloLimpieza extends Thread {
 		SwingUtilities.invokeLater(() -> {
 			if (habitacion.getEstado() == EstadoHabitacion.LIMPIEZA) {
 				habitacion.cambiarEstado(estadoTrasLimpieza());
-				new GestorBDHabitaciones().guardarEstado(habitacion);
+				guardarEstado(habitacion);
 			}
 			actualizarVentanas();
 		});
@@ -99,11 +103,15 @@ public class HiloLimpieza extends Thread {
 		return EstadoHabitacion.DISPONIBLE;
 	}
 
-	private static void actualizarVentanas() {
-		for (Window w : Window.getWindows()) {
-			if (w instanceof PanelHabitaciones && w.isShowing()) {
-				((PanelHabitaciones) w).actualizar();
-			}
+	private static void guardarEstado(Habitacion h) {
+		try {
+			db.HabitacionesDAO.guardarEstado(h);
+		} catch (SQLException e) {
+			LOGGER.log(Level.SEVERE, "No se ha podido guardar el estado de la habitación " + h.getNumero(), e);
 		}
+	}
+
+	private static void actualizarVentanas() {
+		gui.Refrescable.refrescarVentanas(null);
 	}
 }

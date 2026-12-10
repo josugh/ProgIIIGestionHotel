@@ -3,402 +3,244 @@ package gui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.SpinnerNumberModel;
 
+import db.FacturaDAO;
+import db.HabitacionesDAO;
+import db.ReservaDAO;
 import domain.EstadoHabitacion;
 import domain.EstadoReserva;
 import domain.Factura;
 import domain.Habitacion;
-import domain.Hotel;
 import domain.Reserva;
 
-public class VentanaCheckInOut extends JFrame {
-
-    private static final long serialVersionUID = 1L;
-
-    private List<Reserva> reservas;
-
-    private JComboBox<Reserva> cbReservaEntrada;
-    private JTextField txtClienteEntrada;
-    private JTextField txtHabitacionEntrada;
-    private JTextField txtFechaEntrada;
-    private JSpinner spHuespedes;
-
-    private JComboBox<Reserva> cbReservaSalida;
-    private JTextField txtClienteSalida;
-    private JTextField txtHabitacionSalida;
-    private JTextField txtFechaSalida;
-
-    public VentanaCheckInOut() {
-        this(new Hotel().getReservas());
-    }
-
-    public VentanaCheckInOut(List<Reserva> reservas) {
-
-        this.reservas = reservas;
-
-        setTitle("Gestión Hotel - Check-in / Check-out");
-        setSize(640, 330);
-        setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-
-        JTabbedPane pestanas = new JTabbedPane();
-
-        pestanas.addTab("Check-in", crearPanelCheckIn());
-        pestanas.addTab("Check-out", crearPanelCheckOut());
-
-        add(pestanas);
-
-        cargarReservas();
-    }
-
-    private JPanel crearPanelCheckIn() {
-
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-
-        panel.setBorder(
-                BorderFactory.createEmptyBorder(10, 15, 10, 15));
-
-        JPanel formulario = new JPanel(new GridLayout(5, 2, 5, 5));
-
-        cbReservaEntrada = new JComboBox<>();
-        txtClienteEntrada = new JTextField();
-        txtHabitacionEntrada = new JTextField();
-        txtFechaEntrada = new JTextField();
-
-        txtClienteEntrada.setEditable(false);
-        txtHabitacionEntrada.setEditable(false);
-
-        spHuespedes = new JSpinner(
-                new SpinnerNumberModel(1, 1, 10, 1));
-
-        formulario.add(new JLabel("Reserva:"));
-        formulario.add(cbReservaEntrada);
-
-        formulario.add(new JLabel("Cliente:"));
-        formulario.add(txtClienteEntrada);
-
-        formulario.add(new JLabel("Habitación:"));
-        formulario.add(txtHabitacionEntrada);
-
-        formulario.add(new JLabel("Fecha entrada:"));
-        formulario.add(txtFechaEntrada);
-
-        formulario.add(new JLabel("Huéspedes:"));
-        formulario.add(spHuespedes);
-
-        panel.add(formulario, BorderLayout.CENTER);
-
-        JButton btnConfirmar = new JButton("Confirmar check-in");
-
-        JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-
-        panelBotones.add(btnConfirmar);
-
-        panel.add(panelBotones, BorderLayout.SOUTH);
-
-        cbReservaEntrada.addActionListener(e -> mostrarDatos(true));
-        btnConfirmar.addActionListener(e -> confirmarCheckIn());
-
-        return panel;
-    }
-
-    private JPanel crearPanelCheckOut() {
-
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-
-        panel.setBorder(
-                BorderFactory.createEmptyBorder(10, 15, 10, 15));
-
-        JPanel formulario = new JPanel(new GridLayout(4, 2, 5, 5));
-
-        cbReservaSalida = new JComboBox<>();
-        txtClienteSalida = new JTextField();
-        txtHabitacionSalida = new JTextField();
-        txtFechaSalida = new JTextField();
-
-        txtClienteSalida.setEditable(false);
-        txtHabitacionSalida.setEditable(false);
-
-        formulario.add(new JLabel("Reserva:"));
-        formulario.add(cbReservaSalida);
-
-        formulario.add(new JLabel("Cliente:"));
-        formulario.add(txtClienteSalida);
-
-        formulario.add(new JLabel("Habitación:"));
-        formulario.add(txtHabitacionSalida);
-
-        formulario.add(new JLabel("Fecha salida:"));
-        formulario.add(txtFechaSalida);
-
-        panel.add(formulario, BorderLayout.CENTER);
-
-        JButton btnConfirmar = new JButton("Confirmar check-out");
-
-        JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-
-        panelBotones.add(btnConfirmar);
-
-        panel.add(panelBotones, BorderLayout.SOUTH);
-
-        cbReservaSalida.addActionListener(e -> mostrarDatos(false));
-        btnConfirmar.addActionListener(e -> confirmarCheckOut());
-
-        return panel;
-    }
-
-    private void cargarReservas() {
-
-        cbReservaEntrada.removeAllItems();
-        cbReservaSalida.removeAllItems();
-
-        for (Reserva r : reservas) {
-
-            if (r.getEstadoReserva() == EstadoReserva.CONFIRMADA) {
-
-                cbReservaEntrada.addItem(r);
-
-            } else if (r.getEstadoReserva() == EstadoReserva.EN_CURSO) {
-
-                cbReservaSalida.addItem(r);
-            }
-        }
-
-        mostrarDatos(true);
-        mostrarDatos(false);
-    }
-
-    private void mostrarDatos(boolean entrada) {
-
-        Reserva r = (Reserva) (entrada
-                ? cbReservaEntrada : cbReservaSalida).getSelectedItem();
-
-        if (entrada) {
-
-            txtClienteEntrada.setText(r == null ? ""
-                    : r.getCliente().mostrarInformacion());
-
-            txtHabitacionEntrada.setText(r == null ? ""
-                    : r.getHabitacion().toString());
-
-            txtFechaEntrada.setText(r == null ? ""
-                    : r.getFechaEntrada().toString());
-
-            spHuespedes.setValue(r == null ? 1
-                    : r.getNumeroHuespedes());
-
-        } else {
-
-            txtClienteSalida.setText(r == null ? ""
-                    : r.getCliente().mostrarInformacion());
-
-            txtHabitacionSalida.setText(r == null ? ""
-                    : r.getHabitacion().toString());
-
-            txtFechaSalida.setText(r == null ? ""
-                    : r.getFechaSalida().toString());
-        }
-    }
-
-    private void confirmarCheckIn() {
-
-        Reserva r = (Reserva) cbReservaEntrada.getSelectedItem();
-
-        if (r == null
-                || r.getEstadoReserva() != EstadoReserva.CONFIRMADA) {
-
-            JOptionPane.showMessageDialog(this,
-                    "Selecciona una reserva confirmada.");
-
-            cargarReservas();
-
-            return;
-        }
-
-        Habitacion h = r.getHabitacion();
-
-        if (h.getEstado() != EstadoHabitacion.DISPONIBLE
-                && h.getEstado() != EstadoHabitacion.RESERVADA) {
-
-            JOptionPane.showMessageDialog(this,
-                    "La habitación no está disponible.");
-
-            return;
-        }
-
-        try {
-
-            LocalDate fecha =
-                    LocalDate.parse(txtFechaEntrada.getText().trim());
-
-            if (!r.getFechaSalida().isAfter(fecha)) {
-
-                JOptionPane.showMessageDialog(this,
-                        "La entrada debe ser anterior a la salida.");
-
-                return;
-            }
-
-            if (!comprobarFechas(r, fecha, r.getFechaSalida())) {
-                return;
-            }
-
-            r.modificarFechas(fecha, r.getFechaSalida());
-
-            r.setNumeroHuespedes((Integer) spHuespedes.getValue());
-
-            r.setEstadoReserva(EstadoReserva.EN_CURSO);
-
-            h.cambiarEstado(EstadoHabitacion.OCUPADA);
-
-            JOptionPane.showMessageDialog(this,
-                    "Check-in realizado correctamente.");
-
-            cargarReservas();
-
-        } catch (DateTimeParseException e) {
-
-            JOptionPane.showMessageDialog(this,
-                    "Introduce una fecha válida (AAAA-MM-DD).");
-        }
-    }
-
-    private void confirmarCheckOut() {
-
-        Reserva r = (Reserva) cbReservaSalida.getSelectedItem();
-
-        if (r == null
-                || r.getEstadoReserva() != EstadoReserva.EN_CURSO) {
-
-            JOptionPane.showMessageDialog(this,
-                    "Selecciona una reserva en curso.");
-
-            cargarReservas();
-
-            return;
-        }
-
-        try {
-
-            LocalDate fecha =
-                    LocalDate.parse(txtFechaSalida.getText().trim());
-
-            if (!fecha.isAfter(r.getFechaEntrada())) {
-
-                JOptionPane.showMessageDialog(this,
-                        "La salida debe ser posterior a la entrada.");
-
-                return;
-            }
-
-            if (!comprobarFechas(r, r.getFechaEntrada(), fecha)) {
-                return;
-            }
-
-            r.modificarFechas(r.getFechaEntrada(), fecha);
-
-            Habitacion h = r.getHabitacion();
-
-            r.setEstadoReserva(EstadoReserva.FINALIZADA);
-
-            // Generar la factura de la reserva
-            Factura factura = r.generarFactura();
-
-            h.cambiarEstado(EstadoHabitacion.LIMPIEZA);
-
-    		PanelHabitaciones.iniciarLimpieza(h, reservas);
-
-            JOptionPane.showMessageDialog(this,
-                    "Check-out realizado correctamente."
-                    + "\nNoches: " + r.calcularNoches()
-                    + "\nTotal factura: " + factura.getTotal() + " €");
-
-            cargarReservas();
-
-            // Abrir facturación después del check-out
-            new VentanaFacturacion(reservas).setVisible(true);
-
-        } catch (DateTimeParseException e) {
-
-            JOptionPane.showMessageDialog(this,
-                    "Introduce una fecha válida (AAAA-MM-DD).");
-        }
-    }
-
-    private boolean comprobarFechas(Reserva original,
-            LocalDate entrada, LocalDate salida) {
-
-        Reserva temporal = new Reserva(
-                original.getIdReserva(),
-                original.getCliente(),
-                original.getHabitacion(),
-                entrada, salida,
-                original.getNumeroHuespedes());
-
-        for (Reserva r : reservas) {
-
-            if (r != original
-                    && r.getEstadoReserva() != EstadoReserva.FINALIZADA
-                    && temporal.seSolapaCon(r)) {
-
-                JOptionPane.showMessageDialog(this,
-                        "Las fechas coinciden con otra reserva.");
-
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    // Hilo que simula la limpieza de la habitación
-    private void iniciarLimpieza(Habitacion h) {
-
-        Thread hilo = new Thread(() -> {
-
-            try {
-
-                Thread.sleep(10000);
-
-            } catch (InterruptedException e) {
-                return;
-            }
-
-            SwingUtilities.invokeLater(() -> {
-
-                if (h.getEstado() != EstadoHabitacion.LIMPIEZA) {
-                    return;
-                }
-
-                boolean reservada = false;
-
-                for (Reserva r : reservas) {
-
-                    if (r.getHabitacion() == h
-                            && (r.getEstadoReserva() == EstadoReserva.CONFIRMADA
-                            || r.getEstadoReserva() == EstadoReserva.PENDIENTE)) {
-
-                        reservada = true;
-                    }
-                }
-
-                if (reservada) {
-
-                    h.cambiarEstado(EstadoHabitacion.RESERVADA);
-
-                } else {
-
-                    h.cambiarEstado(EstadoHabitacion.DISPONIBLE);
-                }
-            });
-        });
-
-        hilo.setDaemon(true);
-        hilo.start();
-    }
+public class VentanaCheckInOut extends JFrame implements Refrescable {
+
+	private static final long serialVersionUID = 1L;
+
+	private List<Reserva> reservas;
+
+	private JComboBox<Reserva> cbReservaEntrada;
+	private JTextField txtClienteEntrada;
+	private JTextField txtHabitacionEntrada;
+	private JSpinner selFechaEntrada;
+	private JSpinner spHuespedes;
+
+	private JComboBox<Reserva> cbReservaSalida;
+	private JTextField txtClienteSalida;
+	private JTextField txtHabitacionSalida;
+	private JSpinner selFechaSalida;
+
+	public VentanaCheckInOut(List<Reserva> reservas) {
+		this.reservas = reservas;
+		setTitle("Gestión Hotel - Check-in / Check-out");
+		setSize(640, 330);
+		setLocationRelativeTo(null);
+		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+
+		JTabbedPane pestanas = new JTabbedPane();
+		pestanas.addTab("Check-in", crearPanelCheckIn());
+		pestanas.addTab("Check-out", crearPanelCheckOut());
+		add(pestanas);
+
+		cargarReservas();
+	}
+
+	@Override
+	public void refrescar() {
+		cargarReservas();
+	}
+
+	private JPanel crearPanelCheckIn() {
+		cbReservaEntrada = new JComboBox<>();
+		txtClienteEntrada = new JTextField();
+		txtHabitacionEntrada = new JTextField();
+		selFechaEntrada = Estilo.selectorFecha(LocalDate.now());
+		spHuespedes = new JSpinner(new SpinnerNumberModel(1, 1, 10, 1));
+		txtClienteEntrada.setEditable(false);
+		txtHabitacionEntrada.setEditable(false);
+
+		JPanel formulario = new JPanel(new GridLayout(5, 2, 5, 5));
+		formulario.add(new JLabel("Reserva:"));
+		formulario.add(cbReservaEntrada);
+		formulario.add(new JLabel("Cliente:"));
+		formulario.add(txtClienteEntrada);
+		formulario.add(new JLabel("Habitación:"));
+		formulario.add(txtHabitacionEntrada);
+		formulario.add(new JLabel("Fecha entrada:"));
+		formulario.add(selFechaEntrada);
+		formulario.add(new JLabel("Huéspedes:"));
+		formulario.add(spHuespedes);
+
+		JButton btnConfirmar = new JButton("Confirmar check-in");
+		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		panelBotones.add(btnConfirmar);
+
+		JPanel panel = new JPanel(new BorderLayout(10, 10));
+		panel.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
+		panel.add(formulario, BorderLayout.CENTER);
+		panel.add(panelBotones, BorderLayout.SOUTH);
+
+		cbReservaEntrada.addActionListener(e -> mostrarDatos(true));
+		btnConfirmar.addActionListener(e -> confirmarCheckIn());
+		return panel;
+	}
+
+	private JPanel crearPanelCheckOut() {
+		cbReservaSalida = new JComboBox<>();
+		txtClienteSalida = new JTextField();
+		txtHabitacionSalida = new JTextField();
+		selFechaSalida = Estilo.selectorFecha(LocalDate.now());
+		txtClienteSalida.setEditable(false);
+		txtHabitacionSalida.setEditable(false);
+
+		JPanel formulario = new JPanel(new GridLayout(4, 2, 5, 5));
+		formulario.add(new JLabel("Reserva:"));
+		formulario.add(cbReservaSalida);
+		formulario.add(new JLabel("Cliente:"));
+		formulario.add(txtClienteSalida);
+		formulario.add(new JLabel("Habitación:"));
+		formulario.add(txtHabitacionSalida);
+		formulario.add(new JLabel("Fecha salida:"));
+		formulario.add(selFechaSalida);
+
+		JButton btnConfirmar = new JButton("Confirmar check-out");
+		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		panelBotones.add(btnConfirmar);
+
+		JPanel panel = new JPanel(new BorderLayout(10, 10));
+		panel.setBorder(BorderFactory.createEmptyBorder(10, 15, 10, 15));
+		panel.add(formulario, BorderLayout.CENTER);
+		panel.add(panelBotones, BorderLayout.SOUTH);
+
+		cbReservaSalida.addActionListener(e -> mostrarDatos(false));
+		btnConfirmar.addActionListener(e -> confirmarCheckOut());
+		return panel;
+	}
+
+	private void cargarReservas() {
+		cbReservaEntrada.removeAllItems();
+		cbReservaSalida.removeAllItems();
+		for (Reserva r : reservas) {
+			if (r.getEstadoReserva() == EstadoReserva.CONFIRMADA) {
+				cbReservaEntrada.addItem(r);
+			} else if (r.getEstadoReserva() == EstadoReserva.EN_CURSO) {
+				cbReservaSalida.addItem(r);
+			}
+		}
+		mostrarDatos(true);
+		mostrarDatos(false);
+	}
+
+	private void mostrarDatos(boolean entrada) {
+		Reserva r = (Reserva) (entrada ? cbReservaEntrada : cbReservaSalida).getSelectedItem();
+		String cliente = r == null ? "" : r.getCliente().mostrarInformacion();
+		String habitacion = r == null ? "" : r.getHabitacion().toString();
+		if (entrada) {
+			txtClienteEntrada.setText(cliente);
+			txtHabitacionEntrada.setText(habitacion);
+			Estilo.ponerFecha(selFechaEntrada, r == null ? LocalDate.now() : r.getFechaEntrada());
+			spHuespedes.setValue(r == null ? 1 : r.getNumeroHuespedes());
+		} else {
+			txtClienteSalida.setText(cliente);
+			txtHabitacionSalida.setText(habitacion);
+			Estilo.ponerFecha(selFechaSalida, r == null ? LocalDate.now() : r.getFechaSalida());
+		}
+	}
+
+	private void confirmarCheckIn() {
+		Reserva r = (Reserva) cbReservaEntrada.getSelectedItem();
+		if (r == null || r.getEstadoReserva() != EstadoReserva.CONFIRMADA) {
+			Estilo.aviso(this, "Selecciona una reserva confirmada.");
+			cargarReservas();
+			return;
+		}
+		Habitacion h = r.getHabitacion();
+		if (h.getEstado() != EstadoHabitacion.DISPONIBLE && h.getEstado() != EstadoHabitacion.RESERVADA) {
+			Estilo.error(this, "La habitación " + h.getNumero() + " no está disponible.");
+			return;
+		}
+		LocalDate fecha = Estilo.leerFecha(selFechaEntrada);
+		if (!r.getFechaSalida().isAfter(fecha)) {
+			Estilo.error(this, "La entrada tiene que ser anterior a la salida.");
+			return;
+		}
+		int huespedes = (Integer) spHuespedes.getValue();
+		if (huespedes > h.getTipo().getCapacidad()) {
+			Estilo.error(this, "La habitación " + h.getNumero() + " es para " + h.getTipo().getCapacidad() + " personas como máximo.");
+			return;
+		}
+		if (!fechasLibres(r, fecha, r.getFechaSalida())) {
+			return;
+		}
+		r.modificarFechas(fecha, r.getFechaSalida());
+		r.setNumeroHuespedes(huespedes);
+		r.setEstadoReserva(EstadoReserva.EN_CURSO);
+		h.cambiarEstado(EstadoHabitacion.OCUPADA);
+		try {
+			ReservaDAO.modificarReserva(r);
+			HabitacionesDAO.guardarEstado(h);
+		} catch (SQLException e) {
+			Estilo.error(this, "No se ha podido guardar el check-in: " + e.getMessage());
+		}
+		Estilo.info(this, "Check-in hecho en la habitación " + h.getNumero() + ".");
+		cargarReservas();
+		Refrescable.refrescarVentanas(this);
+	}
+
+	private void confirmarCheckOut() {
+		Reserva r = (Reserva) cbReservaSalida.getSelectedItem();
+		if (r == null || r.getEstadoReserva() != EstadoReserva.EN_CURSO) {
+			Estilo.aviso(this, "Selecciona una reserva en curso.");
+			cargarReservas();
+			return;
+		}
+		LocalDate fecha = Estilo.leerFecha(selFechaSalida);
+		if (!fecha.isAfter(r.getFechaEntrada())) {
+			Estilo.error(this, "La salida tiene que ser posterior a la entrada.");
+			return;
+		}
+		if (!fechasLibres(r, r.getFechaEntrada(), fecha)) {
+			return;
+		}
+		Habitacion h = r.getHabitacion();
+		r.modificarFechas(r.getFechaEntrada(), fecha);
+		r.setEstadoReserva(EstadoReserva.FINALIZADA);
+		Factura factura = r.generarFactura();
+		try {
+			ReservaDAO.modificarReserva(r);
+			FacturaDAO.insertarFactura(factura);
+		} catch (SQLException e) {
+			Estilo.error(this, "No se ha podido guardar el check-out: " + e.getMessage());
+		}
+		PanelHabitaciones.iniciarLimpieza(h, reservas);
+		Estilo.info(this, "Check-out hecho.\nNoches: " + r.calcularNoches() + "\nTotal factura: " + Estilo.euros(factura.getTotal()));
+		cargarReservas();
+		Refrescable.refrescarVentanas(this);
+		new VentanaFacturacion(reservas).setVisible(true);
+	}
+
+	private boolean fechasLibres(Reserva original, LocalDate entrada, LocalDate salida) {
+		Reserva prueba = new Reserva(original.getIdReserva(), original.getCliente(), original.getHabitacion(), entrada, salida, original.getNumeroHuespedes());
+		for (Reserva r : reservas) {
+			if (r != original && r.getEstadoReserva() != EstadoReserva.FINALIZADA && prueba.seSolapaCon(r)) {
+				Estilo.error(this, "Esas fechas coinciden con otra reserva de la habitación.");
+				return false;
+			}
+		}
+		return true;
+	}
 }
