@@ -5,18 +5,19 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.List;
-import java.util.Locale;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
+import db.FacturaDAO;
 import domain.ConsumoHabitacion;
+import domain.EstadoReserva;
 import domain.Factura;
-import domain.Hotel;
 import domain.Reserva;
 
-public class VentanaFacturacion extends JFrame {
+public class VentanaFacturacion extends JFrame implements Refrescable {
 
     private static final long serialVersionUID = 1L;
 
@@ -35,22 +36,32 @@ public class VentanaFacturacion extends JFrame {
     private JButton btnCalcular;
     private JButton btnGuardar;
     private JButton btnExportar;
-
-    public VentanaFacturacion() {
-        this(new Hotel().getReservas());
-    }
+    private JButton btnPagada;
 
     public VentanaFacturacion(List<Reserva> reservas) {
 
         this.reservas = reservas;
 
         setTitle("Gestión Hotel - Facturación");
-        setSize(750, 550);
+        setSize(760, 640);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         crearVentana();
         cargarReservas();
+    }
+
+    // Volver a cargar las facturas sin perder la reserva seleccionada
+    @Override
+    public void refrescar() {
+
+        Object seleccionada = cbReserva.getSelectedItem();
+
+        cargarReservas();
+
+        if (seleccionada != null) {
+            cbReserva.setSelectedItem(seleccionada);
+        }
     }
 
     private void crearVentana() {
@@ -143,9 +154,11 @@ public class VentanaFacturacion extends JFrame {
         btnCalcular = new JButton("Calcular factura");
         btnGuardar = new JButton("Guardar factura");
         btnExportar = new JButton("Exportar TXT");
+        btnPagada = new JButton("Marcar como pagada");
 
         panelBotones.add(btnCalcular);
         panelBotones.add(btnGuardar);
+        panelBotones.add(btnPagada);
         panelBotones.add(btnExportar);
 
         panelPrincipal.add(panelBotones, BorderLayout.SOUTH);
@@ -154,6 +167,7 @@ public class VentanaFacturacion extends JFrame {
         btnCalcular.addActionListener(e -> calcularFactura());
         btnGuardar.addActionListener(e -> guardarFactura());
         btnExportar.addActionListener(e -> exportarFactura());
+        btnPagada.addActionListener(e -> marcarPagada());
     }
 
     private void cargarReservas() {
@@ -161,6 +175,17 @@ public class VentanaFacturacion extends JFrame {
         cbReserva.removeAllItems();
 
         for (Reserva r : reservas) {
+
+            // Las reservas finalizadas siempre tienen factura
+            if (r.getFactura() == null
+                    && r.getEstadoReserva() == EstadoReserva.FINALIZADA) {
+
+                try {
+                    FacturaDAO.insertarFactura(r.generarFactura());
+                } catch (SQLException e) {
+                    Estilo.error(this, "No se ha podido guardar la factura: " + e.getMessage());
+                }
+            }
 
             if (r.getFactura() != null) {
                 cbReserva.addItem(r);
@@ -196,6 +221,7 @@ public class VentanaFacturacion extends JFrame {
         btnCalcular.setEnabled(disponible);
         btnGuardar.setEnabled(disponible);
         btnExportar.setEnabled(disponible);
+        btnPagada.setEnabled(disponible && !factura.isPagada());
 
         if (factura == null) {
             return;
@@ -206,7 +232,7 @@ public class VentanaFacturacion extends JFrame {
                 reserva.getCliente().mostrarInformacion(),
                 reserva.getHabitacion().getNumero(),
                 reserva.calcularNoches(),
-                factura.getImporteHabitacion() / reserva.calcularNoches()
+                Estilo.euros(factura.getImporteHabitacion() / reserva.calcularNoches())
         });
 
         for (ConsumoHabitacion c : reserva.getConsumos()) {
@@ -214,19 +240,19 @@ public class VentanaFacturacion extends JFrame {
             modeloExtras.addRow(new Object[] {
                     c.getServicio().getNombre(),
                     c.getCantidad(),
-                    formatoEuros(c.getServicio().getPrecio()),
-                    formatoEuros(c.calcularSubtotal())
+                    Estilo.euros(c.getServicio().getPrecio()),
+                    Estilo.euros(c.calcularSubtotal())
             });
         }
 
         modeloResumen.addRow(new Object[] {
                 "Habitación",
-                formatoEuros(factura.getImporteHabitacion())
+                Estilo.euros(factura.getImporteHabitacion())
         });
 
         modeloResumen.addRow(new Object[] {
                 "Servicios extra",
-                formatoEuros(factura.getImporteExtras())
+                Estilo.euros(factura.getImporteExtras())
         });
 
         modeloResumen.addRow(new Object[] {
@@ -236,7 +262,7 @@ public class VentanaFacturacion extends JFrame {
 
         modeloResumen.addRow(new Object[] {
                 "TOTAL",
-                formatoEuros(factura.getTotal())
+                Estilo.euros(factura.getTotal())
         });
 
         modeloResumen.addRow(new Object[] {
@@ -270,8 +296,7 @@ public class VentanaFacturacion extends JFrame {
 
         } catch (NumberFormatException e) {
 
-            JOptionPane.showMessageDialog(this,
-                    "El descuento debe estar entre 0 y 100.");
+            Estilo.aviso(this, "El descuento debe estar entre 0 y 100.");
 
             return null;
         }
@@ -296,7 +321,7 @@ public class VentanaFacturacion extends JFrame {
 
         double total = subtotal - subtotal * descuento / 100;
 
-        modeloResumen.setValueAt(formatoEuros(total), 3, 1);
+        modeloResumen.setValueAt(Estilo.euros(total), 3, 1);
     }
 
     private void guardarFactura() {
@@ -315,10 +340,46 @@ public class VentanaFacturacion extends JFrame {
 
         factura.aplicarDescuento(descuento);
 
+        try {
+
+            FacturaDAO.modificarFactura(factura);
+
+        } catch (SQLException e) {
+
+            Estilo.error(this, "No se ha podido guardar la factura: " + e.getMessage());
+            return;
+        }
+
         mostrarFactura();
 
-        JOptionPane.showMessageDialog(this,
-                "Factura guardada correctamente.");
+        Estilo.info(this, "Factura guardada correctamente.");
+    }
+
+    // Marcar la factura seleccionada como pagada
+    private void marcarPagada() {
+
+        Factura factura = obtenerFactura();
+
+        if (factura == null || factura.isPagada()) {
+            return;
+        }
+
+        factura.setPagada(true);
+
+        try {
+
+            FacturaDAO.modificarFactura(factura);
+
+        } catch (SQLException e) {
+
+            factura.setPagada(false);
+            Estilo.error(this, "No se ha podido guardar el pago: " + e.getMessage());
+            return;
+        }
+
+        mostrarFactura();
+
+        Estilo.info(this, "Factura marcada como pagada.");
     }
 
     private void exportarFactura() {
@@ -358,26 +419,12 @@ public class VentanaFacturacion extends JFrame {
                     escritor.write("\n" + c.toString());
                 }
 
-                JOptionPane.showMessageDialog(this,
-                        "Factura exportada correctamente.");
+                Estilo.info(this, "Factura exportada correctamente.");
 
             } catch (IOException e) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Error al exportar la factura.");
+                Estilo.error(this, "Error al exportar la factura.");
             }
         }
-    }
-
-    private String formatoEuros(double cantidad) {
-
-        return String.format(
-                Locale.forLanguageTag("es-ES"), "%.2f €", cantidad);
-    }
-
-    public static void main(String[] args) {
-
-        SwingUtilities.invokeLater(() ->
-                new VentanaFacturacion().setVisible(true));
     }
 }

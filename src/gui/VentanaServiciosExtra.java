@@ -3,24 +3,25 @@ package gui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
+import db.ConsumoDAO;
 import domain.ConsumoHabitacion;
 import domain.EstadoReserva;
-import domain.Hotel;
 import domain.Reserva;
 import domain.ServicioHabitacion;
 
-public class VentanaServiciosExtra extends JFrame {
+public class VentanaServiciosExtra extends JFrame implements Refrescable {
 
     private static final long serialVersionUID = 1L;
 
     private List<Reserva> reservas;
+    private List<ServicioHabitacion> servicios;
 
     private JComboBox<Reserva> cbReserva;
     private JComboBox<ServicioHabitacion> cbServicio;
@@ -33,13 +34,11 @@ public class VentanaServiciosExtra extends JFrame {
     private JTable tablaServicios;
     private DefaultTableModel modeloServicios;
 
-    public VentanaServiciosExtra() {
-        this(new Hotel().getReservas());
-    }
-
-    public VentanaServiciosExtra(List<Reserva> reservas) {
+    public VentanaServiciosExtra(List<Reserva> reservas,
+            List<ServicioHabitacion> servicios) {
 
         this.reservas = reservas;
+        this.servicios = servicios;
 
         setTitle("Gestión Hotel - Servicios Extra");
         setSize(750, 450);
@@ -48,6 +47,19 @@ public class VentanaServiciosExtra extends JFrame {
 
         crearVentana();
         cargarReservas();
+    }
+
+    // Volver a cargar las reservas sin perder la seleccionada
+    @Override
+    public void refrescar() {
+
+        Object seleccionada = cbReserva.getSelectedItem();
+
+        cargarReservas();
+
+        if (seleccionada != null) {
+            cbReserva.setSelectedItem(seleccionada);
+        }
     }
 
     private void crearVentana() {
@@ -81,11 +93,10 @@ public class VentanaServiciosExtra extends JFrame {
 
         cbServicio = new JComboBox<>();
 
-        cbServicio.addItem(new ServicioHabitacion(1, "Desayuno", 12.50));
-        cbServicio.addItem(new ServicioHabitacion(2, "Aparcamiento", 15));
-        cbServicio.addItem(new ServicioHabitacion(3, "Lavandería", 10));
-        cbServicio.addItem(new ServicioHabitacion(4, "Minibar", 8));
-        cbServicio.addItem(new ServicioHabitacion(5, "Spa", 25));
+        // Los servicios se cargan de la base de datos
+        for (ServicioHabitacion s : servicios) {
+            cbServicio.addItem(s);
+        }
 
         spCantidad = new JSpinner(
                 new SpinnerNumberModel(1, 1, 20, 1));
@@ -135,10 +146,8 @@ public class VentanaServiciosExtra extends JFrame {
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 
         JButton btnEliminar = new JButton("Eliminar servicio");
-        JButton btnGuardar = new JButton("Guardar consumos");
 
         panelBotones.add(btnEliminar);
-        panelBotones.add(btnGuardar);
 
         panelInferior.add(panelBotones, BorderLayout.SOUTH);
 
@@ -148,17 +157,6 @@ public class VentanaServiciosExtra extends JFrame {
         cbServicio.addActionListener(e -> actualizarPrecio());
         btnAnadir.addActionListener(e -> anadirServicio());
         btnEliminar.addActionListener(e -> eliminarServicio());
-
-        btnGuardar.addActionListener(e -> {
-
-            Reserva r = (Reserva) cbReserva.getSelectedItem();
-
-            if (r != null) {
-
-                JOptionPane.showMessageDialog(this,
-                        "Consumos guardados en la reserva.");
-            }
-        });
 
         actualizarPrecio();
     }
@@ -184,7 +182,7 @@ public class VentanaServiciosExtra extends JFrame {
 
         if (servicio != null) {
 
-            lblPrecio.setText(formatoEuros(servicio.getPrecio()));
+            lblPrecio.setText(Estilo.euros(servicio.getPrecio()));
         }
     }
 
@@ -203,15 +201,15 @@ public class VentanaServiciosExtra extends JFrame {
                 modeloServicios.addRow(new Object[] {
                         c.getServicio().getNombre(),
                         c.getCantidad(),
-                        formatoEuros(c.getServicio().getPrecio()),
-                        formatoEuros(c.calcularSubtotal())
+                        Estilo.euros(c.getServicio().getPrecio()),
+                        Estilo.euros(c.calcularSubtotal())
                 });
 
                 total += c.calcularSubtotal();
             }
         }
 
-        lblTotal.setText("Total servicios: " + formatoEuros(total));
+        lblTotal.setText("Total servicios: " + Estilo.euros(total));
     }
 
     private void anadirServicio() {
@@ -224,22 +222,26 @@ public class VentanaServiciosExtra extends JFrame {
         if (r == null || servicio == null
                 || r.getEstadoReserva() != EstadoReserva.EN_CURSO) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Selecciona una reserva en curso.");
+            Estilo.aviso(this, "Selecciona una reserva en curso.");
 
             return;
         }
 
         int cantidad = (Integer) spCantidad.getValue();
 
-        int id = 1;
-
-        for (ConsumoHabitacion c : r.getConsumos()) {
-            id = Math.max(id, c.getIdConsumo() + 1);
-        }
-
+        // El id lo genera la base de datos
         ConsumoHabitacion consumo = new ConsumoHabitacion(
-                id, r, servicio, cantidad, LocalDate.now(), "");
+                0, r, servicio, cantidad, LocalDate.now(), "");
+
+        try {
+
+            ConsumoDAO.insertarConsumo(consumo);
+
+        } catch (SQLException e) {
+
+            Estilo.error(this, "No se ha podido guardar el consumo: " + e.getMessage());
+            return;
+        }
 
         r.getConsumos().add(consumo);
 
@@ -257,26 +259,25 @@ public class VentanaServiciosExtra extends JFrame {
         if (r == null || fila == -1
                 || r.getEstadoReserva() != EstadoReserva.EN_CURSO) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Selecciona un consumo de una reserva en curso.");
+            Estilo.aviso(this, "Selecciona un consumo de una reserva en curso.");
 
+            return;
+        }
+
+        ConsumoHabitacion consumo = r.getConsumos().get(fila);
+
+        try {
+
+            ConsumoDAO.eliminarConsumo(consumo.getIdConsumo());
+
+        } catch (SQLException e) {
+
+            Estilo.error(this, "No se ha podido eliminar el consumo: " + e.getMessage());
             return;
         }
 
         r.getConsumos().remove(fila);
 
         mostrarConsumos();
-    }
-
-    private String formatoEuros(double cantidad) {
-
-        return String.format(
-                Locale.forLanguageTag("es-ES"), "%.2f €", cantidad);
-    }
-
-    public static void main(String[] args) {
-
-        SwingUtilities.invokeLater(() ->
-                new VentanaServiciosExtra().setVisible(true));
     }
 }

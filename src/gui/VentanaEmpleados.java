@@ -3,6 +3,7 @@ package gui;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.sql.SQLException;
 import java.util.List;
 
 import javax.swing.BorderFactory;
@@ -10,7 +11,6 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
@@ -19,6 +19,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
+import db.EmpleadoDAO;
 import domain.Empleado;
 import domain.TipoEmpleado;
 
@@ -134,17 +135,24 @@ public class VentanaEmpleados extends JFrame {
 		String usuario = textoUsuario.getText().trim();
 		String password = new String(textoPassword.getPassword());
 		if (nombre.isEmpty() || usuario.isEmpty() || password.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "Rellena nombre, usuario y contraseña.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Rellena nombre, usuario y contraseña.");
 			
 			return;
 		}
 		if (existeUsuario(usuario, null)) {
-			JOptionPane.showMessageDialog(this, "Ya existe un empleado con ese usuario.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Ya existe un empleado con ese usuario.");
 			return;
 		}
 		TipoEmpleado tipo = (TipoEmpleado) comboTipo.getSelectedItem();
 		
-		empleados.add(new Empleado(siguienteId(), nombre, usuario, password, tipo));
+		Empleado nuevo = new Empleado(siguienteId(), nombre, usuario, password, tipo);
+		try {
+			EmpleadoDAO.insertarEmpleado(nuevo);
+		} catch (SQLException ex) {
+			Estilo.error(this, "No se ha podido guardar el empleado: " + ex.getMessage());
+			return;
+		}
+		empleados.add(nuevo);
 		mostrarEmpleados();
 		limpiarFormulario();
 	}
@@ -152,7 +160,7 @@ public class VentanaEmpleados extends JFrame {
 	private void modificar() {
 		Empleado e = getSeleccionado();
 		if (e == null) {
-			JOptionPane.showMessageDialog(this, "Selecciona un empleado de la tabla.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Selecciona un empleado de la tabla.");
 			return;
 		}
 		String nombre = textoNombre.getText().trim();
@@ -160,22 +168,36 @@ public class VentanaEmpleados extends JFrame {
 		String password = new String(textoPassword.getPassword());
 		TipoEmpleado tipo = (TipoEmpleado) comboTipo.getSelectedItem();
 		if (nombre.isEmpty() || usuario.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "El nombre y el usuario no pueden estar vacíos.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "El nombre y el usuario no pueden estar vacíos.");
 			return;
 		}
 		if (existeUsuario(usuario, e)) {
-			JOptionPane.showMessageDialog(this, "Ya existe otro empleado con ese usuario.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Ya existe otro empleado con ese usuario.");
 			return;
 		}
 		if (e == empleadoActual && tipo != e.getTipo()) {
-			JOptionPane.showMessageDialog(this, "No puedes cambiar tu propio tipo de empleado.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "No puedes cambiar tu propio tipo de empleado.");
 			return;
 		}
+		String nombreAntes = e.getNombre();
+		String usuarioAntes = e.getUsuario();
+		String hashAntes = e.getPasswordHash();
+		TipoEmpleado tipoAntes = e.getTipo();
 		e.setNombre(nombre);
 		e.setUsuario(usuario);
 		e.setTipo(tipo);
 		if (!password.isEmpty()) { // si se deja vacía, se mantiene la que tenía
 			e.setPassword(password);
+		}
+		try {
+			EmpleadoDAO.modificarEmpleado(e);
+		} catch (SQLException ex) {
+			e.setNombre(nombreAntes);
+			e.setUsuario(usuarioAntes);
+			e.setPasswordHash(hashAntes);
+			e.setTipo(tipoAntes);
+			Estilo.error(this, "No se ha podido guardar el empleado: " + ex.getMessage());
+			return;
 		}
 		mostrarEmpleados();
 		limpiarFormulario();

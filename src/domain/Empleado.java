@@ -74,6 +74,10 @@ public class Empleado {
 	public void setPassword(String password) {
 		this.passwordHash = hashear(password);
 	}
+	
+	public void setPasswordHash(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
 
 	public TipoEmpleado getTipo() {
 		return tipo;
