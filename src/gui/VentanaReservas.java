@@ -5,23 +5,23 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
+import db.HabitacionesDAO;
 import db.ReservaDAO;
 
 import domain.Cliente;
 import domain.EstadoHabitacion;
 import domain.EstadoReserva;
 import domain.Habitacion;
-import domain.Hotel;
 import domain.Reserva;
 
-public class VentanaReservas extends JFrame {
+public class VentanaReservas extends JFrame implements Refrescable {
 
     private static final long serialVersionUID = 1L;
 
@@ -34,6 +34,7 @@ public class VentanaReservas extends JFrame {
     private TableRowSorter<DefaultTableModel> ordenador;
 
     private JTextField txtBuscar;
+    private JComboBox<Object> cbEstado;
 
     public VentanaReservas(List<Cliente> clientes,
                            List<Habitacion> habitaciones,
@@ -52,13 +53,9 @@ public class VentanaReservas extends JFrame {
         mostrarReservas();
     }
 
-    public VentanaReservas() {
-        this(new Hotel());
-    }
-
-    private VentanaReservas(Hotel hotel) {
-        this(hotel.getClientes(), hotel.getHabitaciones(),
-                hotel.getReservas());
+    @Override
+    public void refrescar() {
+        mostrarReservas();
     }
 
     private void inicializarComponentes() {
@@ -89,6 +86,10 @@ public class VentanaReservas extends JFrame {
         ordenador = new TableRowSorter<>(modeloTabla);
         tablaReservas.setRowSorter(ordenador);
 
+        // Colores según el estado de la reserva
+        tablaReservas.setDefaultRenderer(Object.class,
+                new Estilo.RendererEstado());
+
         add(new JScrollPane(tablaReservas), BorderLayout.CENTER);
 
         // Panel de búsqueda
@@ -99,9 +100,19 @@ public class VentanaReservas extends JFrame {
         JButton btnBuscar = new JButton("Buscar");
         JButton btnMostrarTodos = new JButton("Mostrar todos");
 
+        // Filtro por estado de la reserva
+        cbEstado = new JComboBox<>();
+        cbEstado.addItem("Todos");
+
+        for (EstadoReserva estado : EstadoReserva.values()) {
+            cbEstado.addItem(estado);
+        }
+
         panelBusqueda.add(new JLabel("Buscar reserva:"));
         panelBusqueda.add(txtBuscar);
         panelBusqueda.add(btnBuscar);
+        panelBusqueda.add(new JLabel("Estado:"));
+        panelBusqueda.add(cbEstado);
         panelBusqueda.add(btnMostrarTodos);
 
         add(panelBusqueda, BorderLayout.NORTH);
@@ -126,8 +137,11 @@ public class VentanaReservas extends JFrame {
 
         btnMostrarTodos.addActionListener(e -> {
             txtBuscar.setText("");
+            cbEstado.setSelectedIndex(0);
             ordenador.setRowFilter(null);
         });
+
+        cbEstado.addActionListener(e -> buscarReserva());
 
         txtBuscar.addActionListener(e -> buscarReserva());
 
@@ -186,8 +200,7 @@ public class VentanaReservas extends JFrame {
 
         if (clientes.isEmpty() || habitaciones.isEmpty()) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Debe haber clientes y habitaciones registrados.");
+            Estilo.aviso(this, "Debe haber clientes y habitaciones registrados.");
 
             return null;
         }
@@ -209,8 +222,8 @@ public class VentanaReservas extends JFrame {
                     + " (" + h.getTipo() + ")");
         }
 
-        JTextField txtEntrada = new JTextField(10);
-        JTextField txtSalida = new JTextField(10);
+        JSpinner selEntrada = Estilo.selectorFecha(LocalDate.now());
+        JSpinner selSalida = Estilo.selectorFecha(LocalDate.now().plusDays(1));
         JTextField txtHuespedes = new JTextField(5);
 
         if (existente != null) {
@@ -221,16 +234,14 @@ public class VentanaReservas extends JFrame {
             comboHabitaciones.setSelectedIndex(
                     habitaciones.indexOf(existente.getHabitacion()));
 
-            txtEntrada.setText(existente.getFechaEntrada().toString());
-            txtSalida.setText(existente.getFechaSalida().toString());
+            Estilo.ponerFecha(selEntrada, existente.getFechaEntrada());
+            Estilo.ponerFecha(selSalida, existente.getFechaSalida());
 
             txtHuespedes.setText(
                     String.valueOf(existente.getNumeroHuespedes()));
 
         } else {
 
-            txtEntrada.setText(LocalDate.now().toString());
-            txtSalida.setText(LocalDate.now().plusDays(1).toString());
             txtHuespedes.setText("1");
         }
 
@@ -242,11 +253,11 @@ public class VentanaReservas extends JFrame {
         panel.add(new JLabel("Habitación:"));
         panel.add(comboHabitaciones);
 
-        panel.add(new JLabel("Entrada (AAAA-MM-DD):"));
-        panel.add(txtEntrada);
+        panel.add(new JLabel("Entrada:"));
+        panel.add(selEntrada);
 
-        panel.add(new JLabel("Salida (AAAA-MM-DD):"));
-        panel.add(txtSalida);
+        panel.add(new JLabel("Salida:"));
+        panel.add(selSalida);
 
         panel.add(new JLabel("Número de huéspedes:"));
         panel.add(txtHuespedes);
@@ -271,11 +282,9 @@ public class VentanaReservas extends JFrame {
                 Habitacion habitacion = habitaciones.get(
                         comboHabitaciones.getSelectedIndex());
 
-                LocalDate entrada =
-                        LocalDate.parse(txtEntrada.getText().trim());
+                LocalDate entrada = Estilo.leerFecha(selEntrada);
 
-                LocalDate salida =
-                        LocalDate.parse(txtSalida.getText().trim());
+                LocalDate salida = Estilo.leerFecha(selSalida);
 
                 int huespedes =
                         Integer.parseInt(txtHuespedes.getText().trim());
@@ -293,6 +302,13 @@ public class VentanaReservas extends JFrame {
                 if (huespedes <= 0 || huespedes > 10) {
                     throw new IllegalArgumentException(
                             "Introduce entre 1 y 10 huéspedes.");
+                }
+
+                if (huespedes > habitacion.getTipo().getCapacidad()) {
+                    throw new IllegalArgumentException(
+                            "La habitación " + habitacion.getNumero()
+                            + " es para " + habitacion.getTipo().getCapacidad()
+                            + " personas como máximo.");
                 }
 
                 if (habitacion.getEstado()
@@ -325,20 +341,13 @@ public class VentanaReservas extends JFrame {
 
                 return nueva;
 
-            } catch (DateTimeParseException e) {
-
-                JOptionPane.showMessageDialog(this,
-                        "Introduce las fechas con formato AAAA-MM-DD.");
-
             } catch (NumberFormatException e) {
 
-                JOptionPane.showMessageDialog(this,
-                        "El número de huéspedes debe ser un entero.");
+                Estilo.aviso(this, "El número de huéspedes debe ser un entero.");
 
             } catch (IllegalArgumentException e) {
 
-                JOptionPane.showMessageDialog(this, e.getMessage(),
-                        "Error", JOptionPane.ERROR_MESSAGE);
+                Estilo.error(this, e.getMessage());
             }
         }
     }
@@ -374,14 +383,13 @@ public class VentanaReservas extends JFrame {
 
             mostrarReservas();
 
-            JOptionPane.showMessageDialog(this,
-                    "Reserva creada correctamente.");
+            Refrescable.refrescarVentanas(this);
+
+            Estilo.info(this, "Reserva creada correctamente.");
 
         } catch (SQLException e) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Error al guardar la reserva: " + e.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+            Estilo.error(this, "Error al guardar la reserva: " + e.getMessage());
         }
     }
 
@@ -397,9 +405,7 @@ public class VentanaReservas extends JFrame {
         // Solo se modifican reservas pendientes o confirmadas
         if (!sePuedeModificar(original)) {
 
-            JOptionPane.showMessageDialog(this,
-                    "No se puede modificar una reserva "
-                    + "cancelada, finalizada o en curso.");
+            Estilo.aviso(this, "No se puede modificar una reserva " + "cancelada, finalizada o en curso.");
 
             return;
         }
@@ -431,14 +437,13 @@ public class VentanaReservas extends JFrame {
 
             mostrarReservas();
 
-            JOptionPane.showMessageDialog(this,
-                    "Reserva modificada correctamente.");
+            Refrescable.refrescarVentanas(this);
+
+            Estilo.info(this, "Reserva modificada correctamente.");
 
         } catch (SQLException e) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Error al modificar la reserva: " + e.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+            Estilo.error(this, "Error al modificar la reserva: " + e.getMessage());
         }
     }
 
@@ -453,8 +458,7 @@ public class VentanaReservas extends JFrame {
 
         if (!sePuedeModificar(reserva)) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Esta reserva no se puede cancelar.");
+            Estilo.aviso(this, "Esta reserva no se puede cancelar.");
 
             return;
         }
@@ -488,14 +492,13 @@ public class VentanaReservas extends JFrame {
 
                 mostrarReservas();
 
-                JOptionPane.showMessageDialog(this,
-                        "Reserva cancelada correctamente.");
+                Refrescable.refrescarVentanas(this);
+
+                Estilo.info(this, "Reserva cancelada correctamente.");
 
             } catch (SQLException e) {
 
-                JOptionPane.showMessageDialog(this,
-                        "Error al cancelar la reserva: " + e.getMessage(),
-                        "Error", JOptionPane.ERROR_MESSAGE);
+                Estilo.error(this, "Error al cancelar la reserva: " + e.getMessage());
             }
         }
     }
@@ -548,6 +551,7 @@ public class VentanaReservas extends JFrame {
                 if (r.getEstadoReserva() == EstadoReserva.EN_CURSO) {
 
                     h.cambiarEstado(EstadoHabitacion.OCUPADA);
+                    guardarEstado(h);
                     return;
                 }
 
@@ -564,23 +568,49 @@ public class VentanaReservas extends JFrame {
         } else {
             h.cambiarEstado(EstadoHabitacion.DISPONIBLE);
         }
+
+        guardarEstado(h);
     }
 
-    // Buscar una reserva
+    // Guardar el estado de la habitación en la base de datos
+    private void guardarEstado(Habitacion h) {
+
+        try {
+        	HabitacionesDAO.guardarEstado(h);
+        } catch (SQLException e) {
+            Estilo.error(this, "No se ha podido guardar el estado de la habitación: " + e.getMessage());
+        }
+    }
+
+    // Buscar una reserva por texto y por estado
     public void buscarReserva() {
+
+        List<RowFilter<DefaultTableModel, Integer>> filtros = new ArrayList<>();
 
         String texto = txtBuscar.getText().trim();
 
-        if (texto.isEmpty()) {
+        if (!texto.isEmpty()) {
 
-            ordenador.setRowFilter(null);
-
-        } else {
-
-            ordenador.setRowFilter(RowFilter.regexFilter(
+            filtros.add(RowFilter.regexFilter(
                     "(?i)" + java.util.regex.Pattern.quote(texto),
                     0, 1, 2, 3, 4, 7));
         }
+
+        Object estado = cbEstado.getSelectedItem();
+
+        if (estado instanceof EstadoReserva) {
+
+            filtros.add(new RowFilter<DefaultTableModel, Integer>() {
+
+                @Override
+                public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> fila) {
+                    return fila.getValue(7) == estado;
+                }
+            });
+        }
+
+        ordenador.setRowFilter(filtros.isEmpty()
+                ? null : RowFilter.andFilter(filtros));
     }
 
     // Obtener la reserva seleccionada en la tabla
@@ -590,8 +620,7 @@ public class VentanaReservas extends JFrame {
 
         if (fila == -1) {
 
-            JOptionPane.showMessageDialog(this,
-                    "Selecciona primero una reserva.");
+            Estilo.aviso(this, "Selecciona primero una reserva.");
 
             return null;
         }
@@ -608,11 +637,5 @@ public class VentanaReservas extends JFrame {
         }
 
         return null;
-    }
-
-    public static void main(String[] args) {
-
-        SwingUtilities.invokeLater(() ->
-                new VentanaReservas().setVisible(true));
     }
 }

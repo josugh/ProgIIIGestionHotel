@@ -1,6 +1,7 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Window;
@@ -14,7 +15,7 @@ import domain.EstadoHabitacion;
 import domain.Hotel;
 import domain.TipoEmpleado;
 
-public class VentanaPrincipal extends JFrame {
+public class VentanaPrincipal extends JFrame implements Refrescable {
 
 	private static final long serialVersionUID = 1L;
 
@@ -29,39 +30,45 @@ public class VentanaPrincipal extends JFrame {
 		this.hotel = hotel;
 
 		setTitle("Gestión Hotel - Menú principal");
-		setSize(620, 420);
+		setSize(680, 520);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 
-		JLabel lblBienvenida = new JLabel("Bienvenido/a, " + empleado.getNombre() + " (" + empleado.getTipo() + ")", SwingConstants.CENTER);
-		lblBienvenida.setFont(new Font("Arial", Font.BOLD, 18));
-		lblBienvenida.setBorder(BorderFactory.createEmptyBorder(15, 0, 10, 0));
-
-		JPanel panelResumen = new JPanel(new GridLayout(1, 4, 10, 10));
-		panelResumen.setBorder(BorderFactory.createTitledBorder("Resumen de habitaciones"));
-		panelResumen.add(lblDisponibles);
-		panelResumen.add(lblOcupadas);
-		panelResumen.add(lblReservadas);
-		panelResumen.add(lblOtras);
+		JPanel panelResumen = new JPanel(new GridLayout(1, 4, 12, 12));
+		panelResumen.setBorder(BorderFactory.createEmptyBorder(16, 16, 4, 16));
+		panelResumen.add(tarjeta(lblDisponibles, "Disponibles", Estilo.VERDE));
+		panelResumen.add(tarjeta(lblOcupadas, "Ocupadas", Estilo.ROJO));
+		panelResumen.add(tarjeta(lblReservadas, "Reservadas", Estilo.AMARILLO));
+		panelResumen.add(tarjeta(lblOtras, "Limpieza / mant.", Estilo.AZUL));
 
 		JPanel panelArriba = new JPanel(new BorderLayout());
-		panelArriba.add(lblBienvenida, BorderLayout.NORTH);
+		panelArriba.add(Estilo.cabecera("Gestión Hotel", "Bienvenido/a, " + empleado.getNombre() + " (" + empleado.getTipo() + ")"), BorderLayout.NORTH);
 		panelArriba.add(panelResumen, BorderLayout.CENTER);
 
-		JPanel panelBotones = new JPanel(new GridLayout(2, 3, 10, 10));
-		panelBotones.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+		JPanel panelBotones = new JPanel(new GridLayout(0, 3, 12, 12));
+		panelBotones.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 		JButton btnHabitaciones = new JButton("Habitaciones");
 		JButton btnClientes = new JButton("Clientes");
 		JButton btnReservas = new JButton("Reservas");
 		JButton btnCheckInOut = new JButton("Check-in / Check-out");
+		JButton btnCalendario = new JButton("Calendario");
 		JButton btnFacturacion = new JButton("Facturación");
+		JButton btnServicios = new JButton("Servicios extra");
+		JButton btnEmpleados = new JButton("Empleados");
 		JButton btnCerrarSesion = new JButton("Cerrar sesión");
 		panelBotones.add(btnHabitaciones);
 		panelBotones.add(btnClientes);
 		panelBotones.add(btnReservas);
 		panelBotones.add(btnCheckInOut);
+		panelBotones.add(btnCalendario);
 		panelBotones.add(btnFacturacion);
+		panelBotones.add(btnServicios);
+		panelBotones.add(btnEmpleados);
 		panelBotones.add(btnCerrarSesion);
+		for (JButton b : new JButton[] { btnHabitaciones, btnClientes, btnReservas, btnCheckInOut, btnFacturacion, btnServicios, btnEmpleados }) {
+			b.setFont(Estilo.fuente(Font.BOLD, 14));
+		}
+		btnCerrarSesion.setFont(Estilo.fuente(Font.PLAIN, 14));
 
 		add(panelArriba, BorderLayout.NORTH);
 		add(panelBotones, BorderLayout.CENTER);
@@ -70,7 +77,11 @@ public class VentanaPrincipal extends JFrame {
 		btnClientes.addActionListener(e -> new VentanaClientes(hotel.getClientes()).setVisible(true));
 		btnReservas.addActionListener(e -> new VentanaReservas(hotel.getClientes(), hotel.getHabitaciones(), hotel.getReservas()).setVisible(true));
 		btnCheckInOut.addActionListener(e -> new VentanaCheckInOut(hotel.getReservas()).setVisible(true));
-		btnFacturacion.addActionListener(e -> new VentanaFacturacion().setVisible(true));
+		btnCalendario.addActionListener(e -> new VentanaCalendario(hotel).setVisible(true));
+		btnFacturacion.addActionListener(e -> new VentanaFacturacion(hotel.getReservas()).setVisible(true));
+		btnServicios.addActionListener(e -> new VentanaServiciosExtra(hotel.getReservas(), hotel.getServicios()).setVisible(true));
+		btnEmpleados.addActionListener(e -> new VentanaEmpleados(hotel.getEmpleados(), empleado));
+		btnEmpleados.setEnabled(empleado.tienePermiso(TipoEmpleado.GERENCIA));
 		btnCerrarSesion.addActionListener(e -> cerrarSesion());
 
 		addWindowListener(new WindowAdapter() {
@@ -85,15 +96,34 @@ public class VentanaPrincipal extends JFrame {
 		setVisible(true);
 	}
 
+	@Override
+	public void refrescar() {
+		actualizarResumen();
+	}
+
 	private void actualizarResumen() {
 		int disponibles = hotel.contarHabitaciones(EstadoHabitacion.DISPONIBLE);
 		int ocupadas = hotel.contarHabitaciones(EstadoHabitacion.OCUPADA);
 		int reservadas = hotel.contarHabitaciones(EstadoHabitacion.RESERVADA);
 		int otras = hotel.getHabitaciones().size() - disponibles - ocupadas - reservadas;
-		lblDisponibles.setText("<html><center>Disponibles<br><b>" + disponibles + "</b></center></html>");
-		lblOcupadas.setText("<html><center>Ocupadas<br><b>" + ocupadas + "</b></center></html>");
-		lblReservadas.setText("<html><center>Reservadas<br><b>" + reservadas + "</b></center></html>");
-		lblOtras.setText("<html><center>Limpieza / mant.<br><b>" + otras + "</b></center></html>");
+		lblDisponibles.setText(String.valueOf(disponibles));
+		lblOcupadas.setText(String.valueOf(ocupadas));
+		lblReservadas.setText(String.valueOf(reservadas));
+		lblOtras.setText(String.valueOf(otras));
+	}
+
+	private JPanel tarjeta(JLabel lblValor, String texto, Color color) {
+		lblValor.setFont(Estilo.fuente(Font.BOLD, 26));
+		lblValor.setForeground(Estilo.AZUL_OSCURO);
+		JLabel lblTexto = new JLabel(texto, SwingConstants.CENTER);
+		lblTexto.setFont(Estilo.fuente(Font.PLAIN, 12));
+		lblTexto.setForeground(Estilo.AZUL_OSCURO);
+		JPanel panel = new JPanel(new BorderLayout());
+		panel.setBackground(color);
+		panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(color.darker()), BorderFactory.createEmptyBorder(8, 8, 8, 8)));
+		panel.add(lblValor, BorderLayout.CENTER);
+		panel.add(lblTexto, BorderLayout.SOUTH);
+		return panel;
 	}
 
 	private void iniciarHiloResumen() {

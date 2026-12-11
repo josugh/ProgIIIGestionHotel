@@ -22,7 +22,7 @@ import domain.Hotel;
 public class VentanaLogin extends JFrame {
 
 	private static final long serialVersionUID = 1L;
-	private static final Font FUENTE_TEXTO = new Font("Arial", Font.PLAIN, 14);
+	private static final Font FUENTE_TEXTO = Estilo.fuente(Font.PLAIN, 14);
 	
 	private JTextField textoUsuario;
 	private JPasswordField textoPassword;
@@ -33,26 +33,19 @@ public class VentanaLogin extends JFrame {
 	public VentanaLogin(Hotel hotel) {
 		this.hotel = hotel;
 		setTitle("Gestión Hotel - Login");
-		setSize(420, 300);
+		setSize(420, 320);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(EXIT_ON_CLOSE);
 		setResizable(false);
 
-		
-		
-		//PANEL TITULO
-		JPanel panelTitulo = new JPanel();
-		panelTitulo.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0));
-		//Label titulo
-		JLabel labelTitulo = new JLabel("HOTEL");
-		labelTitulo.setFont(new Font("Arial", Font.BOLD, 24));
-		panelTitulo.add(labelTitulo);
-		add(panelTitulo, BorderLayout.NORTH);
+		//CABECERA
+		add(Estilo.cabecera("Gestión Hotel", "Inicia sesión para continuar"), BorderLayout.NORTH);
 
 
 		//PANEL LOGIN (para usuario y contraseña
 		JPanel panelLogIn = new JPanel();
 		panelLogIn.setLayout(new BoxLayout(panelLogIn, BoxLayout.Y_AXIS));
+		panelLogIn.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0));
 
 
 		//PANEL LOGIN -> PANEL USUARIO
@@ -80,7 +73,7 @@ public class VentanaLogin extends JFrame {
 		//PANEL LOGIN -> BOTON PARA INICIAR SESION
 		JPanel panelBoton = new JPanel();
 		botonIniciarSesion = new JButton("Iniciar sesión");
-		botonIniciarSesion.setFont(FUENTE_TEXTO);
+		Estilo.botonPrincipal(botonIniciarSesion);
 		panelBoton.add(botonIniciarSesion);
 		panelLogIn.add(panelBoton);
 
@@ -102,27 +95,22 @@ public class VentanaLogin extends JFrame {
 		String usuario = textoUsuario.getText().trim();
 		String password = new String(textoPassword.getPassword());
 		if (usuario.isEmpty() || password.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "Introduce el usuario y la contraseña.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Introduce el usuario y la contraseña.");
 			return;
 		}
 
 		activarFormulario(false);
 		labelEstado.setText("Comprobando credenciales...");
 
-		//la comprobación  fuera del hilo de Swing para que la ventana no se congele
+		//la comprobación contra la BD fuera del hilo de Swing para que la ventana no se congele
 		Thread hiloLogin = new Thread(() -> {
-			try {
-				Thread.sleep(1000); // simula el tiempo de consultar la BD
-			} catch (InterruptedException e) {
-				return;
-			}
 			Empleado empleado = hotel.iniciarSesion(usuario, password);
 
 			SwingUtilities.invokeLater(() -> {
 				if (empleado == null) {
 					labelEstado.setText(" ");
 					activarFormulario(true);
-					JOptionPane.showMessageDialog(this, "Usuario o contraseña incorrectos.", "Error", JOptionPane.ERROR_MESSAGE);
+					Estilo.error(this, "Usuario o contraseña incorrectos.");
 					textoPassword.setText("");
 					textoPassword.requestFocus();
 				} else {
