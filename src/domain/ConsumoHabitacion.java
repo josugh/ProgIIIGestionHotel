@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 public class ConsumoHabitacion {
 
-    // Atributos del consumo
+    //Atributos del consumo
     private int idConsumo;
     private Reserva reserva;
     private ServicioHabitacion servicio;
@@ -12,11 +12,8 @@ public class ConsumoHabitacion {
     private LocalDate fecha;
     private String observaciones;
 
-    // Constructor
-    public ConsumoHabitacion(int idConsumo, Reserva reserva,
-            ServicioHabitacion servicio, int cantidad,
-            LocalDate fecha, String observaciones) {
-
+    //Constructor
+    public ConsumoHabitacion(int idConsumo, Reserva reserva, ServicioHabitacion servicio, int cantidad, LocalDate fecha, String observaciones) {
         this.idConsumo = idConsumo;
         this.reserva = reserva;
         this.servicio = servicio;
@@ -25,7 +22,7 @@ public class ConsumoHabitacion {
         this.observaciones = observaciones;
     }
 
-    // Getters y setters
+    //Getters y setters
     public int getIdConsumo() {
         return idConsumo;
     }
@@ -74,15 +71,14 @@ public class ConsumoHabitacion {
         this.observaciones = observaciones;
     }
 
-    // Calcula el precio total del servicio consumido
+    //Calcula el precio total del servicio consumido
     public double calcularSubtotal() {
         return servicio.getPrecio() * cantidad;
     }
 
-    // Mostramos los datos del consumo
+    //Mostramos los datos del consumo
     @Override
     public String toString() {
-        return servicio.getNombre() + " - " + cantidad
-                + " unidades - " + calcularSubtotal() + " euros";
+        return servicio.getNombre() + " - " + cantidad + " unidades - " + calcularSubtotal() + " euros";
     }
 }

@@ -7,219 +7,184 @@ import java.util.List;
 
 public class Reserva {
 
-    private int idReserva;
-    private Cliente cliente;
-    private Habitacion habitacion;
-    private LocalDate fechaEntrada;
-    private LocalDate fechaSalida;
-    private int numeroHuespedes;
-    private EstadoReserva estadoReserva;
+	private int idReserva;
+	private Cliente cliente;
+	private Habitacion habitacion;
+	private LocalDate fechaEntrada;
+	private LocalDate fechaSalida;
+	private int numeroHuespedes;
+	private EstadoReserva estadoReserva;
+	private Factura factura;
+	private List<ConsumoHabitacion> consumos = new ArrayList<>();
 
-    // Facturación y servicios extra
-    private Factura factura;
-    private List<ConsumoHabitacion> consumos = new ArrayList<>();
+	//Crear una reserva confirmada comprobando que los datos son correctos
+	public Reserva(int idReserva, Cliente cliente, Habitacion habitacion, LocalDate fechaEntrada, LocalDate fechaSalida, int numeroHuespedes) {
+		if (cliente == null) {
+			throw new IllegalArgumentException("La reserva debe tener un cliente.");
+		}
+		if (habitacion == null) {
+			throw new IllegalArgumentException("La reserva debe tener una habitación.");
+		}
+		validarFechas(fechaEntrada, fechaSalida);
+		if (numeroHuespedes <= 0) {
+			throw new IllegalArgumentException("El número de huéspedes debe ser mayor que cero.");
+		}
+		this.idReserva = idReserva;
+		this.cliente = cliente;
+		this.habitacion = habitacion;
+		this.fechaEntrada = fechaEntrada;
+		this.fechaSalida = fechaSalida;
+		this.numeroHuespedes = numeroHuespedes;
+		this.estadoReserva = EstadoReserva.CONFIRMADA;
+	}
 
-    public Reserva(int idReserva, Cliente cliente,
-                   Habitacion habitacion,
-                   LocalDate fechaEntrada,
-                   LocalDate fechaSalida,
-                   int numeroHuespedes) {
+	public int getIdReserva() {
+		return idReserva;
+	}
 
-        if (cliente == null) {
-            throw new IllegalArgumentException("La reserva debe tener un cliente.");
-        }
+	public void setIdReserva(int idReserva) {
+		this.idReserva = idReserva;
+	}
 
-        if (habitacion == null) {
-            throw new IllegalArgumentException("La reserva debe tener una habitación.");
-        }
+	public Cliente getCliente() {
+		return cliente;
+	}
 
-        validarFechas(fechaEntrada, fechaSalida);
+	public void setCliente(Cliente cliente) {
+		modificarCliente(cliente);
+	}
 
-        if (numeroHuespedes <= 0) {
-            throw new IllegalArgumentException("El número de huéspedes debe ser mayor que cero.");
-        }
+	public Habitacion getHabitacion() {
+		return habitacion;
+	}
 
-        this.idReserva = idReserva;
-        this.cliente = cliente;
-        this.habitacion = habitacion;
-        this.fechaEntrada = fechaEntrada;
-        this.fechaSalida = fechaSalida;
-        this.numeroHuespedes = numeroHuespedes;
-        this.estadoReserva = EstadoReserva.CONFIRMADA;
-    }
+	public void setHabitacion(Habitacion habitacion) {
+		modificarHabitacion(habitacion);
+	}
 
-    private void validarFechas(LocalDate entrada, LocalDate salida) {
+	public LocalDate getFechaEntrada() {
+		return fechaEntrada;
+	}
 
-        if (entrada == null || salida == null) {
-            throw new IllegalArgumentException("Las fechas no pueden estar vacías.");
-        }
+	public LocalDate getFechaSalida() {
+		return fechaSalida;
+	}
 
-        if (!salida.isAfter(entrada)) {
-            throw new IllegalArgumentException("La fecha de salida debe ser posterior a la entrada.");
-        }
-    }
+	public int getNumeroHuespedes() {
+		return numeroHuespedes;
+	}
 
-    public long calcularNoches() {
-        return ChronoUnit.DAYS.between(fechaEntrada, fechaSalida);
-    }
+	public void setNumeroHuespedes(int numeroHuespedes) {
+		if (numeroHuespedes <= 0) {
+			throw new IllegalArgumentException("El número de huéspedes debe ser mayor que cero.");
+		}
+		this.numeroHuespedes = numeroHuespedes;
+	}
 
-    public void cancelarReserva() {
-        estadoReserva = EstadoReserva.CANCELADA;
-    }
+	public EstadoReserva getEstadoReserva() {
+		return estadoReserva;
+	}
 
-    public boolean estaCancelada() {
-        return estadoReserva == EstadoReserva.CANCELADA;
-    }
+	public void setEstadoReserva(EstadoReserva estadoReserva) {
+		if (estadoReserva == null) {
+			throw new IllegalArgumentException("El estado de la reserva no puede estar vacío.");
+		}
+		this.estadoReserva = estadoReserva;
+	}
 
-    public void modificarFechas(LocalDate nuevaEntrada,
-                                LocalDate nuevaSalida) {
+	public Factura getFactura() {
+		return factura;
+	}
 
-        validarFechas(nuevaEntrada, nuevaSalida);
+	public void setFactura(Factura factura) {
+		this.factura = factura;
+	}
 
-        this.fechaEntrada = nuevaEntrada;
-        this.fechaSalida = nuevaSalida;
-    }
+	public List<ConsumoHabitacion> getConsumos() {
+		return consumos;
+	}
 
-    public void modificarCliente(Cliente nuevoCliente) {
+	//Número de noches entre la entrada y la salida
+	public long calcularNoches() {
+		return ChronoUnit.DAYS.between(fechaEntrada, fechaSalida);
+	}
 
-        if (nuevoCliente == null) {
-            throw new IllegalArgumentException(
-                "El cliente no puede ser nulo.");
-        }
+	//Cancelar la reserva
+	public void cancelarReserva() {
+		estadoReserva = EstadoReserva.CANCELADA;
+	}
 
-        this.cliente = nuevoCliente;
-    }
+	//Comprobar si la reserva está cancelada
+	public boolean estaCancelada() {
+		return estadoReserva == EstadoReserva.CANCELADA;
+	}
 
-    public void modificarHabitacion(Habitacion nuevaHabitacion) {
+	//Cambiar las fechas comprobando que son correctas
+	public void modificarFechas(LocalDate nuevaEntrada, LocalDate nuevaSalida) {
+		validarFechas(nuevaEntrada, nuevaSalida);
+		this.fechaEntrada = nuevaEntrada;
+		this.fechaSalida = nuevaSalida;
+	}
 
-        if (nuevaHabitacion == null) {
-            throw new IllegalArgumentException(
-                "La habitación no puede ser nula.");
-        }
+	//Cambiar el cliente de la reserva
+	public void modificarCliente(Cliente nuevoCliente) {
+		if (nuevoCliente == null) {
+			throw new IllegalArgumentException("El cliente no puede ser nulo.");
+		}
+		this.cliente = nuevoCliente;
+	}
 
-        this.habitacion = nuevaHabitacion;
-    }
+	//Cambiar la habitación de la reserva
+	public void modificarHabitacion(Habitacion nuevaHabitacion) {
+		if (nuevaHabitacion == null) {
+			throw new IllegalArgumentException("La habitación no puede ser nula.");
+		}
+		this.habitacion = nuevaHabitacion;
+	}
 
-    // Comprobar solapamiento con otra reserva
-    public boolean seSolapaCon(Reserva otraReserva) {
+	//Comprobar si se solapa con otra reserva no cancelada de la misma habitación
+	public boolean seSolapaCon(Reserva otraReserva) {
+		if (otraReserva == null) {
+			return false;
+		}
+		if (this.estaCancelada() || otraReserva.estaCancelada()) {
+			return false;
+		}
+		if (this.habitacion == null || otraReserva.habitacion == null) {
+			return false;
+		}
+		if (this.habitacion != otraReserva.habitacion) {
+			return false;
+		}
+		return fechaEntrada.isBefore(otraReserva.fechaSalida) && fechaSalida.isAfter(otraReserva.fechaEntrada);
+	}
 
-        if (otraReserva == null) {
-            return false;
-        }
+	//Generar la factura de la reserva (habitación + extras); los clientes frecuentes tienen descuento automático
+	public Factura generarFactura() {
+		if (factura == null) {
+			double importeHabitacion = calcularNoches() * habitacion.getPrecioNoche();
+			double importeExtras = 0;
+			for (ConsumoHabitacion consumo : consumos) {
+				importeExtras += consumo.calcularSubtotal();
+			}
+			double descuento = cliente.esClienteFrecuente() ? Configuracion.descuentoFrecuente() : 0;
+			factura = new Factura(idReserva, this, LocalDate.now(), importeHabitacion, importeExtras, descuento);
+		}
+		return factura;
+	}
 
-        if (this.estaCancelada() || otraReserva.estaCancelada()) {
-            return false;
-        }
+	//Comprobar que las fechas no están vacías y que la salida es posterior a la entrada
+	private void validarFechas(LocalDate entrada, LocalDate salida) {
+		if (entrada == null || salida == null) {
+			throw new IllegalArgumentException("Las fechas no pueden estar vacías.");
+		}
+		if (!salida.isAfter(entrada)) {
+			throw new IllegalArgumentException("La fecha de salida debe ser posterior a la entrada.");
+		}
+	}
 
-        if (this.habitacion == null
-                || otraReserva.habitacion == null) {
-            return false;
-        }
-
-        if (this.habitacion != otraReserva.habitacion) {
-            return false;
-        }
-
-        return fechaEntrada.isBefore(otraReserva.fechaSalida)
-            && fechaSalida.isAfter(otraReserva.fechaEntrada);
-    }
-
-    // Generar la factura de la reserva
-    public Factura generarFactura() {
-
-        if (factura == null) {
-            double importeHabitacion = calcularNoches() * habitacion.getPrecioNoche();
-            double importeExtras = 0;
-
-            for (ConsumoHabitacion consumo : consumos) {
-                importeExtras += consumo.calcularSubtotal();
-            }
-
-            // Los clientes frecuentes tienen descuento automático
-            double descuento = cliente.esClienteFrecuente() ? Configuracion.descuentoFrecuente() : 0;
-            factura = new Factura(idReserva, this, LocalDate.now(), importeHabitacion, importeExtras, descuento);
-        }
-
-        return factura;
-    }
-
-    public Factura getFactura() {
-        return factura;
-    }
-    
-    public void setFactura(Factura factura) {
-        this.factura = factura;
-    }
-
-    public List<ConsumoHabitacion> getConsumos() {
-        return consumos;
-    }
-
-    public int getIdReserva() {
-        return idReserva;
-    }
-
-    public void setIdReserva(int idReserva) {
-        this.idReserva = idReserva;
-    }
-
-    public Cliente getCliente() {
-        return cliente;
-    }
-
-    public void setCliente(Cliente cliente) {
-        modificarCliente(cliente);
-    }
-
-    public Habitacion getHabitacion() {
-        return habitacion;
-    }
-
-    public void setHabitacion(Habitacion habitacion) {
-        modificarHabitacion(habitacion);
-    }
-
-    public LocalDate getFechaEntrada() {
-        return fechaEntrada;
-    }
-
-    public LocalDate getFechaSalida() {
-        return fechaSalida;
-    }
-
-    public int getNumeroHuespedes() {
-        return numeroHuespedes;
-    }
-
-    public void setNumeroHuespedes(int numeroHuespedes) {
-
-        if (numeroHuespedes <= 0) {
-            throw new IllegalArgumentException("El número de huéspedes debe ser mayor que cero.");
-        }
-
-        this.numeroHuespedes = numeroHuespedes;
-    }
-
-    public EstadoReserva getEstadoReserva() {
-        return estadoReserva;
-    }
-
-    public void setEstadoReserva(EstadoReserva estadoReserva) {
-
-        if (estadoReserva == null) {
-            throw new IllegalArgumentException("El estado de la reserva no puede estar vacío.");
-        }
-
-        this.estadoReserva = estadoReserva;
-    }
-
-    @Override
-    public String toString() {
-
-        return "Reserva " + idReserva
-                + " - " + cliente.mostrarInformacion()
-                + " - Entrada: " + fechaEntrada
-                + " - Salida: " + fechaSalida
-                + " - Estado: " + estadoReserva;
-    }
+	@Override
+	public String toString() {
+		return "Reserva " + idReserva + " - " + cliente.mostrarInformacion() + " - Entrada: " + fechaEntrada + " - Salida: " + fechaSalida + " - Estado: " + estadoReserva;
+	}
 }

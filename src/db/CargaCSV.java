@@ -23,6 +23,7 @@ public class CargaCSV {
 
 	private static final String CARPETA_DATOS = "resources/data";
 
+	//Funcion para cargar una habitacion
 	public static void cargarHabitaciones(List<Habitacion> habitaciones) throws SQLException {
 		File fichero = new File(CARPETA_DATOS, "habitaciones.csv");
 		if (!fichero.exists()) {
@@ -56,6 +57,7 @@ public class CargaCSV {
 		}
 	}
 
+	//Funcion para cargar una incidencia
 	public static void cargarIncidencias(List<Habitacion> habitaciones, int primerId) throws SQLException {
 		File fichero = new File(CARPETA_DATOS, "incidencias.csv");
 		if (!fichero.exists()) {
@@ -88,6 +90,7 @@ public class CargaCSV {
 		}
 	}
 
+	//Funcion auxiliar para buscar una habitacion por numero
 	private static Habitacion buscar(List<Habitacion> habitaciones, int numero) {
 		for (Habitacion h : habitaciones) {
 			if (h.getNumero() == numero) {

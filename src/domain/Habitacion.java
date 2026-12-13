@@ -8,27 +8,13 @@ public class Habitacion {
 	private double precioNoche;
 	private EstadoHabitacion estado;
 
+	//Constructor: crear una habitación con su número, planta, tipo, precio y estado
 	public Habitacion(int numero, int planta, TipoHabitacion tipo, double precioNoche, EstadoHabitacion estado) {
 		this.numero = numero;
 		this.planta = planta;
 		this.tipo = tipo;
 		this.precioNoche = precioNoche;
 		this.estado = estado;
-	}
-
-	public boolean estaDisponible() {
-		return estado == EstadoHabitacion.DISPONIBLE;
-	}
-
-	public void cambiarEstado(EstadoHabitacion nuevoEstado) {
-		this.estado = nuevoEstado;
-	}
-
-	public void actualizarPrecio(double nuevoPrecio) {
-		if (nuevoPrecio <= 0) {
-			throw new IllegalArgumentException("El precio tiene que ser mayor que 0");
-		}
-		this.precioNoche = nuevoPrecio;
 	}
 
 	public int getNumero() {
@@ -69,6 +55,24 @@ public class Habitacion {
 
 	public void setEstado(EstadoHabitacion estado) {
 		this.estado = estado;
+	}
+
+	//Comprobar si la habitación está disponible
+	public boolean estaDisponible() {
+		return estado == EstadoHabitacion.DISPONIBLE;
+	}
+
+	//Cambiar el estado de la habitación
+	public void cambiarEstado(EstadoHabitacion nuevoEstado) {
+		this.estado = nuevoEstado;
+	}
+
+	//Cambiar el precio por noche; tiene que ser mayor que 0
+	public void actualizarPrecio(double nuevoPrecio) {
+		if (nuevoPrecio <= 0) {
+			throw new IllegalArgumentException("El precio tiene que ser mayor que 0");
+		}
+		this.precioNoche = nuevoPrecio;
 	}
 
 	@Override

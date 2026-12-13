@@ -26,18 +26,17 @@ import domain.TipoEmpleado;
 public class VentanaEmpleados extends JFrame {
 
 	private static final long serialVersionUID = 1L;
-
 	private List<Empleado> empleados;
-	private Empleado empleadoActual; 
-
+	private Empleado empleadoActual;
 	private DefaultTableModel modeloTabla;
 	private JTable tablaEmpleados;
-
 	private JTextField textoNombre = new JTextField(15);
 	private JTextField textoUsuario = new JTextField(15);
 	private JPasswordField textoPassword = new JPasswordField(15);
 	private JComboBox<TipoEmpleado> comboTipo = new JComboBox<>(TipoEmpleado.values());
 
+	//Crear la ventana con la tabla de empleados y el formulario
+	@SuppressWarnings("unused")
 	public VentanaEmpleados(List<Empleado> empleados, Empleado empleadoActual) {
 		this.empleados = empleados;
 		this.empleadoActual = empleadoActual;
@@ -47,7 +46,6 @@ public class VentanaEmpleados extends JFrame {
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-		//TABLA DE EMPLEADOS
 		String[] columnas = { "ID", "Nombre", "Usuario", "Tipo" };
 		modeloTabla = new DefaultTableModel(columnas, 0) {
 			private static final long serialVersionUID = 1L;
@@ -62,7 +60,6 @@ public class VentanaEmpleados extends JFrame {
 		tablaEmpleados.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		add(new JScrollPane(tablaEmpleados), BorderLayout.CENTER);
 
-		//PANEL ABAJO -> FORMULARIO
 		JPanel panelFormulario = new JPanel(new GridLayout(4, 2, 5, 5));
 		panelFormulario.setBorder(BorderFactory.createTitledBorder("Datos del empleado"));
 		panelFormulario.add(new JLabel("Nombre:"));
@@ -74,7 +71,6 @@ public class VentanaEmpleados extends JFrame {
 		panelFormulario.add(new JLabel("Tipo:"));
 		panelFormulario.add(comboTipo);
 
-		//PANEL ABAJO -> BOTONES
 		JPanel panelBotones = new JPanel(new FlowLayout());
 		JButton btnAlta = new JButton("Dar de alta");
 		JButton btnModificar = new JButton("Modificar");
@@ -88,12 +84,9 @@ public class VentanaEmpleados extends JFrame {
 		panelAbajo.add(panelBotones, BorderLayout.SOUTH);
 		add(panelAbajo, BorderLayout.SOUTH);
 
-		//EVENTOS
 		btnAlta.addActionListener(e -> darDeAlta());
 		btnModificar.addActionListener(e -> modificar());
-		
 		btnLimpiar.addActionListener(e -> limpiarFormulario());
-		// Al seleccionar una fila se cargan sus datos en el formulario 
 		tablaEmpleados.getSelectionModel().addListSelectionListener(e -> {
 			if (!e.getValueIsAdjusting()) {
 				cargarSeleccionado();
@@ -104,6 +97,7 @@ public class VentanaEmpleados extends JFrame {
 		setVisible(true);
 	}
 
+	//Rellenar la tabla con todos los empleados
 	private void mostrarEmpleados() {
 		modeloTabla.setRowCount(0);
 		for (Empleado e : empleados) {
@@ -111,14 +105,7 @@ public class VentanaEmpleados extends JFrame {
 		}
 	}
 
-	private Empleado getSeleccionado() {
-		int fila = tablaEmpleados.getSelectedRow();
-		if (fila == -1) {
-			return null;
-		}
-		return empleados.get(fila);
-	}
-
+	//Cargar en el formulario los datos del empleado seleccionado (la contraseña no se muestra nunca)
 	private void cargarSeleccionado() {
 		Empleado e = getSeleccionado();
 		if (e == null) {
@@ -126,17 +113,17 @@ public class VentanaEmpleados extends JFrame {
 		}
 		textoNombre.setText(e.getNombre());
 		textoUsuario.setText(e.getUsuario());
-		textoPassword.setText(""); // la contraseña no se enseña nunca
+		textoPassword.setText("");
 		comboTipo.setSelectedItem(e.getTipo());
 	}
 
+	//Dar de alta un empleado nuevo con los datos del formulario
 	private void darDeAlta() {
 		String nombre = textoNombre.getText().trim();
 		String usuario = textoUsuario.getText().trim();
 		String password = new String(textoPassword.getPassword());
 		if (nombre.isEmpty() || usuario.isEmpty() || password.isEmpty()) {
 			Estilo.error(this, "Rellena nombre, usuario y contraseña.");
-			
 			return;
 		}
 		if (existeUsuario(usuario, null)) {
@@ -144,7 +131,6 @@ public class VentanaEmpleados extends JFrame {
 			return;
 		}
 		TipoEmpleado tipo = (TipoEmpleado) comboTipo.getSelectedItem();
-		
 		Empleado nuevo = new Empleado(siguienteId(), nombre, usuario, password, tipo);
 		try {
 			EmpleadoDAO.insertarEmpleado(nuevo);
@@ -157,6 +143,7 @@ public class VentanaEmpleados extends JFrame {
 		limpiarFormulario();
 	}
 
+	//Modificar el empleado seleccionado; si la contraseña se deja vacía se mantiene la anterior
 	private void modificar() {
 		Empleado e = getSeleccionado();
 		if (e == null) {
@@ -186,7 +173,7 @@ public class VentanaEmpleados extends JFrame {
 		e.setNombre(nombre);
 		e.setUsuario(usuario);
 		e.setTipo(tipo);
-		if (!password.isEmpty()) { // si se deja vacía, se mantiene la que tenía
+		if (!password.isEmpty()) {
 			e.setPassword(password);
 		}
 		try {
@@ -203,30 +190,40 @@ public class VentanaEmpleados extends JFrame {
 		limpiarFormulario();
 	}
 
-	private boolean existeUsuario(String usuario, Empleado excepto) {
-		for (Empleado e : empleados) {
-			if (e != excepto && e.getUsuario().equalsIgnoreCase(usuario)) {
-				return true;
-				
-			}
-		}
-		return false;
-	}
-
-	private int siguienteId() {
-		int max = 0;
-		for (Empleado e : empleados) {
-			max = Math.max(max, e.getIdEmpleado());
-		}
-		
-		return max + 1;
-	}
-
+	//Vaciar el formulario y quitar la selección de la tabla
 	private void limpiarFormulario() {
 		tablaEmpleados.clearSelection();
 		textoNombre.setText("");
 		textoUsuario.setText("");
 		textoPassword.setText("");
 		comboTipo.setSelectedIndex(0);
+	}
+
+	//Devolver el empleado seleccionado en la tabla, o null
+	private Empleado getSeleccionado() {
+		int fila = tablaEmpleados.getSelectedRow();
+		if (fila == -1) {
+			return null;
+		}
+		return empleados.get(fila);
+	}
+
+	//Comprobar si otro empleado tiene ya ese usuario
+	private boolean existeUsuario(String usuario, Empleado excepto) {
+		for (Empleado e : empleados) {
+			if (e != excepto && e.getUsuario().equalsIgnoreCase(usuario)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	//Calcular el siguiente id libre
+	private int siguienteId() {
+		int max = 0;
+		for (Empleado e : empleados) {
+			max = Math.max(max, e.getIdEmpleado());
+		}
+		return max + 1;
 	}
 }

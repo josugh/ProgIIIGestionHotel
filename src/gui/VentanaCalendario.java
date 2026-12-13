@@ -20,7 +20,6 @@ import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
-import domain.EstadoReserva;
 import domain.Habitacion;
 import domain.Hotel;
 import domain.IncidenciasHabitacion;
@@ -29,19 +28,18 @@ import domain.Reserva;
 public class VentanaCalendario extends JFrame implements Refrescable {
 
 	private static final long serialVersionUID = 1L;
-
 	private static final int DIAS = 14;
 	private static final String MANTENIMIENTO = "Mant.";
 	private static final DateTimeFormatter FORMATO_DIA = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.forLanguageTag("es-ES"));
 	private static final DateTimeFormatter FORMATO_RANGO = DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es-ES"));
-
 	private Hotel hotel;
 	private LocalDate inicio = LocalDate.now();
-
 	private DefaultTableModel modelo;
 	private JTable tabla;
 	private JLabel lblRango = new JLabel();
 
+	//Crear la ventana con los botones de navegación, la tabla y la leyenda
+	@SuppressWarnings("unused")
 	public VentanaCalendario(Hotel hotel) {
 		this.hotel = hotel;
 		setTitle("Gestión Hotel - Calendario de ocupación");
@@ -97,16 +95,13 @@ public class VentanaCalendario extends JFrame implements Refrescable {
 		Estilo.decorar(this, "Calendario de ocupación", "Reservas de cada habitación en las próximas dos semanas");
 	}
 
+	//Volver a cargar el calendario cuando otra ventana cambia algo
 	@Override
 	public void refrescar() {
 		cargar();
 	}
 
-	private void mover(int dias) {
-		inicio = inicio.plusDays(dias);
-		cargar();
-	}
-
+	//Crear las columnas de los 14 días y una fila por habitación con su reserva o mantenimiento
 	private void cargar() {
 		Object[] columnas = new Object[DIAS + 1];
 		columnas[0] = "Habitación";
@@ -137,6 +132,13 @@ public class VentanaCalendario extends JFrame implements Refrescable {
 		lblRango.setText("Del " + FORMATO_RANGO.format(inicio) + " al " + FORMATO_RANGO.format(inicio.plusDays(DIAS - 1)));
 	}
 
+	//Avanzar o retroceder los días indicados
+	private void mover(int dias) {
+		inicio = inicio.plusDays(dias);
+		cargar();
+	}
+
+	//Devolver la reserva no cancelada que ocupa la habitación ese día, o null
 	private Reserva reservaDelDia(Habitacion h, LocalDate dia) {
 		for (Reserva r : hotel.getReservas()) {
 			if (r.getHabitacion() == h && !r.estaCancelada() && !dia.isBefore(r.getFechaEntrada()) && dia.isBefore(r.getFechaSalida())) {
@@ -146,6 +148,7 @@ public class VentanaCalendario extends JFrame implements Refrescable {
 		return null;
 	}
 
+	//Comprobar si la habitación tiene alguna incidencia sin resolver
 	private boolean tieneIncidenciaPendiente(Habitacion h) {
 		for (IncidenciasHabitacion inc : hotel.getIncidencias()) {
 			if (inc.getHabitacion() == h && !inc.isResuelta()) {
@@ -155,6 +158,7 @@ public class VentanaCalendario extends JFrame implements Refrescable {
 		return false;
 	}
 
+	//Crear una etiqueta de color para la leyenda
 	private JLabel leyenda(String texto, Color color) {
 		JLabel lbl = new JLabel(texto);
 		lbl.setOpaque(true);
@@ -164,9 +168,9 @@ public class VentanaCalendario extends JFrame implements Refrescable {
 	}
 
 	private class RendererCalendario extends DefaultTableCellRenderer {
-
 		private static final long serialVersionUID = 1L;
 
+		//Mostrar el nombre del cliente y pintar la celda según el estado de la reserva
 		@Override
 		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
 			Object texto = value;

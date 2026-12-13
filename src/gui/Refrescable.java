@@ -4,9 +4,11 @@ import java.awt.Window;
 
 public interface Refrescable {
 
-	void refrescar();
+	//Volver a cargar los datos de la ventana
+	public void refrescar();
 
-	static void refrescarVentanas(Window origen) {
+	//Refrescar todas las ventanas abiertas menos la que ha hecho el cambio
+	public static void refrescarVentanas(Window origen) {
 		for (Window w : Window.getWindows()) {
 			if (w != origen && w.isShowing() && w instanceof Refrescable) {
 				((Refrescable) w).refrescar();

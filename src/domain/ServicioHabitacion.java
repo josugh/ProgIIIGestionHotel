@@ -6,6 +6,7 @@ public class ServicioHabitacion {
 	private String nombre;
 	private double precio;
 
+	//Crear un servicio con su id, nombre y precio
 	public ServicioHabitacion(int idServicio, String nombre, double precio) {
 		this.idServicio = idServicio;
 		this.nombre = nombre;
@@ -36,6 +37,7 @@ public class ServicioHabitacion {
 		this.precio = precio;
 	}
 
+	//Nombre y precio del servicio para mostrarlo en el desplegable
 	@Override
 	public String toString() {
 		return nombre + " (" + precio + " €)";

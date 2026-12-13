@@ -2,161 +2,146 @@ package domain;
 
 public class Cliente {
 
-    private int idCliente;
-    private String nombre;
-    private String apellidos;
-    private String dni;
-    private String telefono;
-    private String email;
-    private String direccion;
-    private boolean clienteFrecuente;
+	private int idCliente;
+	private String nombre;
+	private String apellidos;
+	private String dni;
+	private String telefono;
+	private String email;
+	private String direccion;
+	private boolean clienteFrecuente;
 
-    
-    public Cliente(int idCliente, String nombre,
-                   String apellidos, String dni,
-                   String telefono, String email,
-                   String direccion) {
+	//Constructor: crear un cliente
+	public Cliente(int idCliente, String nombre, String apellidos, String dni, String telefono, String email, String direccion) {
+		this.idCliente = idCliente;
+		this.nombre = nombre;
+		this.apellidos = apellidos;
+		this.dni = dni;
+		this.telefono = telefono;
+		this.email = email;
+		this.direccion = direccion;
+		this.clienteFrecuente = false;
+	}
 
-        this.idCliente = idCliente;
-        this.nombre = nombre;
-        this.apellidos = apellidos;
-        this.dni = dni;
-        this.telefono = telefono;
-        this.email = email;
-        this.direccion = direccion;
-        this.clienteFrecuente = false;
-    }
+	public int getIdCliente() {
+		return idCliente;
+	}
 
-    // Comprobar el DNI (o NIE), el teléfono y el email.
-    // Devuelve el error encontrado o null si todo es correcto.
-    public static String comprobarDatos(String dni, String telefono, String email) {
+	public void setIdCliente(int idCliente) {
+		this.idCliente = idCliente;
+	}
 
-        if (!dniValido(dni)) {
-            return "El DNI no es válido (8 números y la letra correcta).";
-        }
+	public String getNombre() {
+		return nombre;
+	}
 
-        if (!telefono.isEmpty() && !telefono.matches("[6789]\\d{8}")) {
-            return "El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.";
-        }
+	public void setNombre(String nombre) {
+		this.nombre = nombre;
+	}
 
-        if (!email.isEmpty()& !email.matches("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+")) {
-            return "El email no tiene un formato válido.";
-        }
+	public String getApellidos() {
+		return apellidos;
+	}
 
-        return null;
-    }
+	public void setApellidos(String apellidos) {
+		this.apellidos = apellidos;
+	}
 
-    public static boolean dniValido(String dni) {
+	public String getDni() {
+		return dni;
+	}
 
-        String texto = dni.trim().toUpperCase();
+	public void setDni(String dni) {
+		this.dni = dni;
+	}
 
-        // Un NIE empieza por X, Y o Z, que valen 0, 1 y 2
-        if (texto.matches("[XYZ]\\d{7}[A-Z]")) {
-            texto = "XYZ".indexOf(texto.charAt(0)) + texto.substring(1);
-        }
+	public String getTelefono() {
+		return telefono;
+	}
 
-        if (!texto.matches("\\d{8}[A-Z]")) {
-            return false;
-        }
+	public void setTelefono(String telefono) {
+		this.telefono = telefono;
+	}
 
-        String letras = "TRWAGMYFPDXBNJZSQVHLCKE";
-        int numero = Integer.parseInt(texto.substring(0, 8));
-        return letras.charAt(numero % 23) == texto.charAt(8);
-    }
-    
-    public String mostrarInformacion() {
-        return nombre + " " + apellidos;
-    }
+	public String getEmail() {
+		return email;
+	}
 
-    
-    public boolean esClienteFrecuente() {
-        return clienteFrecuente;
-    }
+	public void setEmail(String email) {
+		this.email = email;
+	}
 
-   
-    public void establecerClienteFrecuente(boolean frecuente) {
-        this.clienteFrecuente = frecuente;
-    }
+	public String getDireccion() {
+		return direccion;
+	}
 
-    
-    public void modificarTelefono(String nuevoTelefono) {
-        this.telefono = nuevoTelefono;
-    }
+	public void setDireccion(String direccion) {
+		this.direccion = direccion;
+	}
 
-   
-    public void modificarEmail(String nuevoEmail) {
-        this.email = nuevoEmail;
-    }
+	public boolean isClienteFrecuente() {
+		return clienteFrecuente;
+	}
 
+	public void setClienteFrecuente(boolean clienteFrecuente) {
+		this.clienteFrecuente = clienteFrecuente;
+	}
 
+	//Nombre y apellidos del cliente
+	public String mostrarInformacion() {
+		return nombre + " " + apellidos;
+	}
 
-    public int getIdCliente() {
-        return idCliente;
-    }
+	//Comprobar si el cliente es frecuente
+	public boolean esClienteFrecuente() {
+		return clienteFrecuente;
+	}
 
-    public void setIdCliente(int idCliente) {
-        this.idCliente = idCliente;
-    }
+	//Marcar o desmarcar al cliente como frecuente
+	public void establecerClienteFrecuente(boolean frecuente) {
+		this.clienteFrecuente = frecuente;
+	}
 
-    public String getNombre() {
-        return nombre;
-    }
+	//Cambiar el teléfono del cliente
+	public void modificarTelefono(String nuevoTelefono) {
+		this.telefono = nuevoTelefono;
+	}
 
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
+	//Cambiar el email del cliente
+	public void modificarEmail(String nuevoEmail) {
+		this.email = nuevoEmail;
+	}
 
-    public String getApellidos() {
-        return apellidos;
-    }
+	//Comprobar el DNI (o NIE), el teléfono y el email; devuelve el error encontrado o null si todo es correcto
+	public static String comprobarDatos(String dni, String telefono, String email) {
+		if (!dniValido(dni)) {
+			return "El DNI no es válido (8 números y la letra correcta).";
+		}
+		if (!telefono.isEmpty() && !telefono.matches("[6789]\\d{8}")) {
+			return "El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.";
+		}
+		if (!email.isEmpty() && !email.matches("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+")) {
+			return "El email no tiene un formato válido.";
+		}
+		return null;
+	}
 
-    public void setApellidos(String apellidos) {
-        this.apellidos = apellidos;
-    }
+	//Comprobar la letra de un DNI o NIE; en un NIE la X, Y o Z valen 0, 1 y 2
+	public static boolean dniValido(String dni) {
+		String texto = dni.trim().toUpperCase();
+		if (texto.matches("[XYZ]\\d{7}[A-Z]")) {
+			texto = "XYZ".indexOf(texto.charAt(0)) + texto.substring(1);
+		}
+		if (!texto.matches("\\d{8}[A-Z]")) {
+			return false;
+		}
+		String letras = "TRWAGMYFPDXBNJZSQVHLCKE";
+		int numero = Integer.parseInt(texto.substring(0, 8));
+		return letras.charAt(numero % 23) == texto.charAt(8);
+	}
 
-    public String getDni() {
-        return dni;
-    }
-
-    public void setDni(String dni) {
-        this.dni = dni;
-    }
-
-    public String getTelefono() {
-        return telefono;
-    }
-
-    public void setTelefono(String telefono) {
-        this.telefono = telefono;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getDireccion() {
-        return direccion;
-    }
-
-    public void setDireccion(String direccion) {
-        this.direccion = direccion;
-    }
-
-    public boolean isClienteFrecuente() {
-        return clienteFrecuente;
-    }
-
-    public void setClienteFrecuente(boolean clienteFrecuente) {
-        this.clienteFrecuente = clienteFrecuente;
-    }
-
-    @Override
-    public String toString() {
-        return idCliente + " - " + nombre + " "
-                + apellidos + " (" + dni + ")";
-    }
+	@Override
+	public String toString() {
+		return idCliente + " - " + nombre + " " + apellidos + " (" + dni + ")";
+	}
 }

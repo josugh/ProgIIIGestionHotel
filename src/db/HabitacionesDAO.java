@@ -14,6 +14,7 @@ import domain.TipoHabitacion;
 
 public class HabitacionesDAO {
 
+	//Insertar una habitación
 	public static void insertarHabitacion(Habitacion h) throws SQLException {
 		String sql = "INSERT INTO habitaciones (numero, planta, tipo, precioNoche, estado) VALUES (?, ?, ?, ?, ?)";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -26,6 +27,7 @@ public class HabitacionesDAO {
 		}
 	}
 
+	//Obtener todas las habitaciones
 	public static List<Habitacion> obtenerHabitaciones() throws SQLException {
 		List<Habitacion> lista = new ArrayList<>();
 		String sql = "SELECT numero, planta, tipo, precioNoche, estado FROM habitaciones ORDER BY numero";
@@ -37,6 +39,7 @@ public class HabitacionesDAO {
 		return lista;
 	}
 
+	//Consultar una habitación por su número
 	public static Habitacion consultarHabitacion(int numero) throws SQLException {
 		String sql = "SELECT numero, planta, tipo, precioNoche, estado FROM habitaciones WHERE numero = ?";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -47,11 +50,7 @@ public class HabitacionesDAO {
 		}
 	}
 
-	private static Habitacion leer(ResultSet rs) throws SQLException {
-		return new Habitacion(rs.getInt("numero"), rs.getInt("planta"), TipoHabitacion.valueOf(rs.getString("tipo")), rs.getDouble("precioNoche"),
-				EstadoHabitacion.valueOf(rs.getString("estado")));
-	}
-
+	//Modificar una habitación y guardar el cambio de precio en el historial
 	public static void modificarHabitacion(Habitacion h) throws SQLException {
 		String sqlHistorial = "INSERT INTO historialTarifas (numeroHabitacion, precioAnterior, precioNuevo, fecha) "
 				+ "SELECT numero, precioNoche, ?, ? FROM habitaciones WHERE numero = ? AND precioNoche <> ?";
@@ -78,6 +77,7 @@ public class HabitacionesDAO {
 		}
 	}
 
+	//Guardar el estado de una habitación
 	public static void guardarEstado(Habitacion h) throws SQLException {
 		String sql = "UPDATE habitaciones SET estado = ? WHERE numero = ?";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -87,6 +87,7 @@ public class HabitacionesDAO {
 		}
 	}
 
+	//Guardar el estado de todas las habitaciones de una vez
 	public static void guardarEstados(List<Habitacion> habitaciones) throws SQLException {
 		String sql = "UPDATE habitaciones SET estado = ? WHERE numero = ?";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -99,14 +100,7 @@ public class HabitacionesDAO {
 		}
 	}
 
-	public static void eliminarHabitacion(int numero) throws SQLException {
-		String sql = "DELETE FROM habitaciones WHERE numero = ?";
-		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
-			ps.setInt(1, numero);
-			ps.executeUpdate();
-		}
-	}
-
+	//Cambiar el precio de todas las habitaciones de un tipo
 	public static int actualizarPrecioPorTipo(TipoHabitacion tipo, double precio) throws SQLException {
 		String sqlHistorial = "INSERT INTO historialTarifas (numeroHabitacion, precioAnterior, precioNuevo, fecha) "
 				+ "SELECT numero, precioNoche, ?, ? FROM habitaciones WHERE tipo = ? AND precioNoche <> ?";
@@ -131,6 +125,7 @@ public class HabitacionesDAO {
 		}
 	}
 
+	//Obtener el historial de tarifas de una habitación
 	public static List<Object[]> obtenerHistorialTarifas(int numero) throws SQLException {
 		List<Object[]> filas = new ArrayList<>();
 		String sql = "SELECT fecha, precioAnterior, precioNuevo FROM historialTarifas WHERE numeroHabitacion = ? ORDER BY idCambio DESC";
@@ -143,5 +138,24 @@ public class HabitacionesDAO {
 			}
 		}
 		return filas;
+	}
+
+	//Eliminar una habitación
+	public static void eliminarHabitacion(int numero) throws SQLException {
+		String sql = "DELETE FROM habitaciones WHERE numero = ?";
+		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setInt(1, numero);
+			ps.executeUpdate();
+		}
+	}
+
+	//Crear una habitación a partir de una fila de la tabla
+	private static Habitacion leer(ResultSet rs) throws SQLException {
+		return new Habitacion(
+				rs.getInt("numero"),
+				rs.getInt("planta"),
+				TipoHabitacion.valueOf(rs.getString("tipo")),
+				rs.getDouble("precioNoche"),
+				EstadoHabitacion.valueOf(rs.getString("estado")));
 	}
 }

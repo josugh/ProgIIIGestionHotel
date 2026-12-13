@@ -9,22 +9,22 @@ import java.util.logging.Logger;
 
 import javax.swing.SwingUtilities;
 
+import db.HabitacionesDAO;
 import domain.Configuracion;
 import domain.EstadoHabitacion;
 import domain.Habitacion;
 import domain.Reserva;
+import gui.Refrescable;
 
 public class HiloLimpieza extends Thread {
 
-	public static final int SEGUNDOS_LIMPIEZA = Configuracion.segundosLimpieza();
-
 	private static final Logger LOGGER = Logger.getLogger(HiloLimpieza.class.getName());
-
+	public static final int SEGUNDOS_LIMPIEZA = Configuracion.segundosLimpieza();
 	private static final Map<Integer, Integer> EN_LIMPIEZA = new HashMap<>();
-
 	private Habitacion habitacion;
 	private List<Reserva> reservas;
 
+	//Crear el hilo de limpieza (daemon para que no impida cerrar la aplicación)
 	private HiloLimpieza(Habitacion habitacion, List<Reserva> reservas) {
 		super("Limpieza-" + habitacion.getNumero());
 		this.habitacion = habitacion;
@@ -32,10 +32,12 @@ public class HiloLimpieza extends Thread {
 		setDaemon(true);
 	}
 
+	//Iniciar la limpieza sin tener en cuenta las reservas
 	public static boolean iniciar(Habitacion h) {
 		return iniciar(h, null);
 	}
 
+	//Iniciar la limpieza de una habitación; devuelve false si ya se estaba limpiando
 	public static boolean iniciar(Habitacion h, List<Reserva> reservas) {
 		synchronized (EN_LIMPIEZA) {
 			if (EN_LIMPIEZA.containsKey(h.getNumero())) {
@@ -50,12 +52,14 @@ public class HiloLimpieza extends Thread {
 		return true;
 	}
 
+	//Comprobar si una habitación se está limpiando
 	public static boolean estaEnLimpieza(Habitacion h) {
 		synchronized (EN_LIMPIEZA) {
 			return EN_LIMPIEZA.containsKey(h.getNumero());
 		}
 	}
 
+	//Segundos que le quedan a la limpieza de una habitación
 	public static int segundosRestantes(Habitacion h) {
 		synchronized (EN_LIMPIEZA) {
 			Integer segundos = EN_LIMPIEZA.get(h.getNumero());
@@ -63,6 +67,7 @@ public class HiloLimpieza extends Thread {
 		}
 	}
 
+	//Cuenta atrás de la limpieza y cambio de estado al terminar
 	@Override
 	public void run() {
 		try {
@@ -92,6 +97,7 @@ public class HiloLimpieza extends Thread {
 		});
 	}
 
+	//Reservada si la habitación tiene una reserva pendiente o confirmada, si no DISPONIBLE
 	private EstadoHabitacion estadoTrasLimpieza() {
 		if (reservas != null) {
 			for (Reserva r : reservas) {
@@ -103,15 +109,17 @@ public class HiloLimpieza extends Thread {
 		return EstadoHabitacion.DISPONIBLE;
 	}
 
+	//Guardar el estado en la base de datos
 	private static void guardarEstado(Habitacion h) {
 		try {
-			db.HabitacionesDAO.guardarEstado(h);
+			HabitacionesDAO.guardarEstado(h);
 		} catch (SQLException e) {
 			LOGGER.log(Level.SEVERE, "No se ha podido guardar el estado de la habitación " + h.getNumero(), e);
 		}
 	}
 
+	//Refrescar todas las ventanas abiertas
 	private static void actualizarVentanas() {
-		gui.Refrescable.refrescarVentanas(null);
+		Refrescable.refrescarVentanas(null);
 	}
 }

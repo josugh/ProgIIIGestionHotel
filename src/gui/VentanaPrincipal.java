@@ -8,7 +8,14 @@ import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
 import domain.Empleado;
 import domain.EstadoHabitacion;
@@ -18,14 +25,15 @@ import domain.TipoEmpleado;
 public class VentanaPrincipal extends JFrame implements Refrescable {
 
 	private static final long serialVersionUID = 1L;
-
 	private Hotel hotel;
+	private Thread hiloResumen;
 	private JLabel lblDisponibles = new JLabel("", SwingConstants.CENTER);
 	private JLabel lblOcupadas = new JLabel("", SwingConstants.CENTER);
 	private JLabel lblReservadas = new JLabel("", SwingConstants.CENTER);
 	private JLabel lblOtras = new JLabel("", SwingConstants.CENTER);
-	private Thread hiloResumen;
 
+	//Crear el menú principal con la cabecera, las tarjetas de resumen y los botones según los permisos
+	@SuppressWarnings("unused")
 	public VentanaPrincipal(Hotel hotel, Empleado empleado) {
 		this.hotel = hotel;
 
@@ -70,8 +78,8 @@ public class VentanaPrincipal extends JFrame implements Refrescable {
 		}
 		btnCerrarSesion.setFont(Estilo.fuente(Font.PLAIN, 14));
 
-		add(panelArriba, BorderLayout.NORTH);
-		add(panelBotones, BorderLayout.CENTER);
+		panelResumen.add(panelArriba, BorderLayout.NORTH);
+		panelResumen.add(panelBotones, BorderLayout.CENTER);
 
 		btnHabitaciones.addActionListener(e -> new PanelHabitaciones(hotel, empleado).setVisible(true));
 		btnClientes.addActionListener(e -> new VentanaClientes(hotel.getClientes()).setVisible(true));
@@ -96,22 +104,13 @@ public class VentanaPrincipal extends JFrame implements Refrescable {
 		setVisible(true);
 	}
 
+	//Actualizar las tarjetas cuando otra ventana cambia algo
 	@Override
 	public void refrescar() {
 		actualizarResumen();
 	}
 
-	private void actualizarResumen() {
-		int disponibles = hotel.contarHabitaciones(EstadoHabitacion.DISPONIBLE);
-		int ocupadas = hotel.contarHabitaciones(EstadoHabitacion.OCUPADA);
-		int reservadas = hotel.contarHabitaciones(EstadoHabitacion.RESERVADA);
-		int otras = hotel.getHabitaciones().size() - disponibles - ocupadas - reservadas;
-		lblDisponibles.setText(String.valueOf(disponibles));
-		lblOcupadas.setText(String.valueOf(ocupadas));
-		lblReservadas.setText(String.valueOf(reservadas));
-		lblOtras.setText(String.valueOf(otras));
-	}
-
+	//Crear una tarjeta de color con un número grande y su texto debajo
 	private JPanel tarjeta(JLabel lblValor, String texto, Color color) {
 		lblValor.setFont(Estilo.fuente(Font.BOLD, 26));
 		lblValor.setForeground(Estilo.AZUL_OSCURO);
@@ -126,6 +125,19 @@ public class VentanaPrincipal extends JFrame implements Refrescable {
 		return panel;
 	}
 
+	//Contar las habitaciones de cada estado y ponerlas en las tarjetas
+	private void actualizarResumen() {
+		int disponibles = hotel.contarHabitaciones(EstadoHabitacion.DISPONIBLE);
+		int ocupadas = hotel.contarHabitaciones(EstadoHabitacion.OCUPADA);
+		int reservadas = hotel.contarHabitaciones(EstadoHabitacion.RESERVADA);
+		int otras = hotel.getHabitaciones().size() - disponibles - ocupadas - reservadas;
+		lblDisponibles.setText(String.valueOf(disponibles));
+		lblOcupadas.setText(String.valueOf(ocupadas));
+		lblReservadas.setText(String.valueOf(reservadas));
+		lblOtras.setText(String.valueOf(otras));
+	}
+
+	//Hilo que actualiza el resumen cada 2 segundos hasta que se cierra la sesión
 	private void iniciarHiloResumen() {
 		hiloResumen = new Thread(() -> {
 			while (!Thread.currentThread().isInterrupted()) {
@@ -141,6 +153,7 @@ public class VentanaPrincipal extends JFrame implements Refrescable {
 		hiloResumen.start();
 	}
 
+	//Cerrar todas las ventanas, parar el hilo y volver al login
 	private void cerrarSesion() {
 		int opcion = JOptionPane.showConfirmDialog(this, "¿Quieres cerrar sesión?", "Cerrar sesión", JOptionPane.YES_NO_OPTION);
 		if (opcion == JOptionPane.YES_OPTION) {
@@ -155,6 +168,7 @@ public class VentanaPrincipal extends JFrame implements Refrescable {
 		}
 	}
 
+	//Preguntar antes de cerrar la aplicación
 	private void salir() {
 		int opcion = JOptionPane.showConfirmDialog(this, "¿Quieres salir de la aplicación?", "Salir", JOptionPane.YES_NO_OPTION);
 		if (opcion == JOptionPane.YES_OPTION) {

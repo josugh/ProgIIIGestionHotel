@@ -34,29 +34,15 @@ public class Estilo {
 	public static final Color AMARILLO = new Color(255, 235, 180);
 	public static final Color AZUL = new Color(200, 220, 250);
 	public static final Color GRIS = new Color(215, 215, 215);
-
 	public static final Color AZUL_OSCURO = new Color(31, 58, 95);
 	public static final Color ACENTO = new Color(47, 111, 176);
 	public static final Color FONDO = new Color(243, 245, 248);
 	public static final Color TEXTO_SUAVE = new Color(190, 205, 225);
 
+	private static final Locale ES = Locale.forLanguageTag("es-ES");
 	private static final String FUENTE = elegirFuente();
 
-	private static final Locale ES = Locale.forLanguageTag("es-ES");
-
-	private static String elegirFuente() {
-		for (String nombre : GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
-			if (nombre.equals("Segoe UI")) {
-				return nombre;
-			}
-		}
-		return Font.SANS_SERIF;
-	}
-
-	public static Font fuente(int estilo, int tamano) {
-		return new Font(FUENTE, estilo, tamano);
-	}
-
+	//Aplicar el tema Nimbus con los colores y la fuente de la aplicación
 	public static void aplicarTema() {
 		try {
 			for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
@@ -68,6 +54,7 @@ public class Estilo {
 		} catch (Exception e) {
 			return;
 		}
+		//UIManager.put cambia un valor visual por defecto de Swing para todos los componentes;
 		UIManager.put("control", FONDO);
 		UIManager.put("nimbusBlueGrey", new Color(196, 205, 218));
 		UIManager.put("nimbusFocus", ACENTO);
@@ -80,6 +67,12 @@ public class Estilo {
 		UIManager.put("TitledBorder.font", fuente(Font.BOLD, 13));
 	}
 
+	//Crear una fuente con el estilo y tamaño indicados
+	public static Font fuente(int estilo, int tamano) {
+		return new Font(FUENTE, estilo, tamano);
+	}
+
+	//Crear la cabecera azul con título y subtítulo
 	public static JPanel cabecera(String titulo, String subtitulo) {
 		JLabel lblTitulo = new JLabel(titulo);
 		lblTitulo.setFont(fuente(Font.BOLD, 20));
@@ -95,6 +88,7 @@ public class Estilo {
 		return panel;
 	}
 
+	//Añadir la cabecera a una ventana y centrarla
 	public static void decorar(JFrame ventana, String titulo, String subtitulo) {
 		Container contenido = ventana.getContentPane();
 		JPanel nuevo = new JPanel(new BorderLayout());
@@ -105,12 +99,14 @@ public class Estilo {
 		ventana.setLocationRelativeTo(null);
 	}
 
+	//Dar a un botón el color principal
 	public static void botonPrincipal(JButton boton) {
 		boton.setBackground(ACENTO);
 		boton.setForeground(Color.WHITE);
 		boton.setFont(fuente(Font.BOLD, 13));
 	}
 
+	//Color de cada estado de habitación
 	public static Color color(EstadoHabitacion estado) {
 		switch (estado) {
 		case DISPONIBLE:
@@ -126,6 +122,7 @@ public class Estilo {
 		}
 	}
 
+	//Color de cada estado de reserva
 	public static Color color(EstadoReserva estado) {
 		switch (estado) {
 		case PENDIENTE:
@@ -140,22 +137,12 @@ public class Estilo {
 		}
 	}
 
+	//Formatear una cantidad en euros
 	public static String euros(double cantidad) {
 		return String.format(ES, "%.2f €", cantidad);
 	}
 
-	public static void error(Component padre, String mensaje) {
-		JOptionPane.showMessageDialog(padre, mensaje, "Error", JOptionPane.ERROR_MESSAGE);
-	}
-
-	public static void aviso(Component padre, String mensaje) {
-		JOptionPane.showMessageDialog(padre, mensaje, "Aviso", JOptionPane.WARNING_MESSAGE);
-	}
-
-	public static void info(Component padre, String mensaje) {
-		JOptionPane.showMessageDialog(padre, mensaje, "Información", JOptionPane.INFORMATION_MESSAGE);
-	}
-
+	//Crear un selector de fecha con formato yyyy-MM-dd
 	public static JSpinner selectorFecha(LocalDate fecha) {
 		JSpinner selector = new JSpinner(new SpinnerDateModel());
 		selector.setEditor(new JSpinner.DateEditor(selector, "yyyy-MM-dd"));
@@ -163,22 +150,50 @@ public class Estilo {
 		return selector;
 	}
 
+	//Poner una fecha en el selector
 	public static void ponerFecha(JSpinner selector, LocalDate fecha) {
 		selector.setValue(Date.from(fecha.atStartOfDay(ZoneId.systemDefault()).toInstant()));
 	}
 
+	//Leer la fecha del selector
 	public static LocalDate leerFecha(JSpinner selector) {
 		return ((Date) selector.getValue()).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 	}
 
+	//Mostrar un mensaje de error
+	public static void error(Component padre, String mensaje) {
+		JOptionPane.showMessageDialog(padre, mensaje, "Error", JOptionPane.ERROR_MESSAGE);
+	}
+
+	//Mostrar un mensaje de aviso
+	public static void aviso(Component padre, String mensaje) {
+		JOptionPane.showMessageDialog(padre, mensaje, "Aviso", JOptionPane.WARNING_MESSAGE);
+	}
+
+	//Mostrar un mensaje informativo
+	public static void info(Component padre, String mensaje) {
+		JOptionPane.showMessageDialog(padre, mensaje, "Información", JOptionPane.INFORMATION_MESSAGE);
+	}
+
+	//Pedir confirmación; devuelve true si se pulsa Sí
 	public static boolean confirmar(Component padre, String mensaje) {
 		return JOptionPane.showConfirmDialog(padre, mensaje, "Confirmar", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
 	}
 
-	public static class RendererEstado extends DefaultTableCellRenderer {
+	//Usar Segoe UI si está instalada y, si no, la fuente por defecto
+	private static String elegirFuente() {
+		for (String nombre : GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
+			if (nombre.equals("Segoe UI")) {
+				return nombre;
+			}
+		}
+		return Font.SANS_SERIF;
+	}
 
+	public static class RendererEstado extends DefaultTableCellRenderer {
 		private static final long serialVersionUID = 1L;
 
+		//Pintar la celda con el color de su estado
 		@Override
 		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
 			Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);

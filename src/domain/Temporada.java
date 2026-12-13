@@ -4,14 +4,14 @@ import java.time.LocalDate;
 
 public class Temporada {
 
-    // Atributos de la temporada
+    //Atributos de la temporada
     private int idTemporada;
     private String nombre;
     private LocalDate fechaInicio;
     private LocalDate fechaFin;
     private double factorPrecio;
 
-    // Constructor
+    //Constructor
     public Temporada(int idTemporada, String nombre,
             LocalDate fechaInicio, LocalDate fechaFin,
             double factorPrecio) {
@@ -23,7 +23,7 @@ public class Temporada {
         this.factorPrecio = factorPrecio;
     }
 
-    // Getters y setters
+    //Getters y setters
     public int getIdTemporada() {
         return idTemporada;
     }
@@ -64,18 +64,17 @@ public class Temporada {
         this.factorPrecio = factorPrecio;
     }
 
-    // Comprueba si una fecha esta dentro de la temporada
+    //Comprueba si una fecha esta dentro de la temporada
     public boolean incluyeFecha(LocalDate fecha) {
-        return !fecha.isBefore(fechaInicio)
-                && !fecha.isAfter(fechaFin);
+        return !fecha.isBefore(fechaInicio) && !fecha.isAfter(fechaFin);
     }
 
-    // Calcula el precio segun la temporada
+    //Calcula el precio segun la temporada
     public double calcularPrecio(double precioBase) {
         return precioBase * factorPrecio;
     }
 
-    // Mostramos los datos de la temporada
+    //Mostramos los datos de la temporada
     @Override
     public String toString() {
         return nombre + " - Factor: " + factorPrecio;

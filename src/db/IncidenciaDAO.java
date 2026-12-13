@@ -13,6 +13,7 @@ import domain.IncidenciasHabitacion;
 
 public class IncidenciaDAO {
 
+	//Insertar una incidencia
 	public static void insertarIncidencia(IncidenciasHabitacion inc) throws SQLException {
 		String sql = "INSERT INTO incidencias (idIncidencia, numeroHabitacion, descripcion, fechaApertura, resuelta, fechaResolucion) VALUES (?, ?, ?, ?, ?, ?)";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -26,6 +27,7 @@ public class IncidenciaDAO {
 		}
 	}
 
+	//Obtener una incidencia (para verla)
 	public static List<IncidenciasHabitacion> obtenerIncidencias(List<Habitacion> habitaciones) throws SQLException {
 		List<IncidenciasHabitacion> lista = new ArrayList<>();
 		String sql = "SELECT idIncidencia, numeroHabitacion, descripcion, fechaApertura, resuelta, fechaResolucion FROM incidencias ORDER BY idIncidencia";
@@ -47,6 +49,7 @@ public class IncidenciaDAO {
 		return lista;
 	}
 
+	//Funcion auxiliar para poder buscar una incidencia por numero
 	private static Habitacion buscar(List<Habitacion> habitaciones, int numero) {
 		for (Habitacion h : habitaciones) {
 			if (h.getNumero() == numero) {
@@ -56,6 +59,7 @@ public class IncidenciaDAO {
 		return null;
 	}
 
+	//Resolver una incidencia
 	public static void resolverIncidencia(IncidenciasHabitacion inc) throws SQLException {
 		String sql = "UPDATE incidencias SET resuelta = 1, fechaResolucion = ? WHERE idIncidencia = ?";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -66,6 +70,7 @@ public class IncidenciaDAO {
 		}
 	}
 
+	//Modificar una incidencia
 	public static void modificarIncidencia(IncidenciasHabitacion inc) throws SQLException {
 		String sql = "UPDATE incidencias SET descripcion = ? WHERE idIncidencia = ?";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
@@ -75,6 +80,7 @@ public class IncidenciaDAO {
 		}
 	}
 
+	//Elimiar una incidencia
 	public static void eliminarIncidencia(int idIncidencia) throws SQLException {
 		String sql = "DELETE FROM incidencias WHERE idIncidencia = ?";
 		try (Connection con = ConexionSQLite.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {

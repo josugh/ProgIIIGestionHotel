@@ -30,20 +30,18 @@ import domain.Reserva;
 public class VentanaCheckInOut extends JFrame implements Refrescable {
 
 	private static final long serialVersionUID = 1L;
-
 	private List<Reserva> reservas;
-
 	private JComboBox<Reserva> cbReservaEntrada;
 	private JTextField txtClienteEntrada;
 	private JTextField txtHabitacionEntrada;
 	private JSpinner selFechaEntrada;
 	private JSpinner spHuespedes;
-
 	private JComboBox<Reserva> cbReservaSalida;
 	private JTextField txtClienteSalida;
 	private JTextField txtHabitacionSalida;
 	private JSpinner selFechaSalida;
 
+	//Crear la ventana con una pestaña para el check-in y otra para el check-out
 	public VentanaCheckInOut(List<Reserva> reservas) {
 		this.reservas = reservas;
 		setTitle("Gestión Hotel - Check-in / Check-out");
@@ -59,11 +57,14 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		cargarReservas();
 	}
 
+	//Volver a cargar las reservas cuando otra ventana cambia algo
 	@Override
 	public void refrescar() {
 		cargarReservas();
 	}
 
+	//Crear el formulario de la pestaña de check-in
+	@SuppressWarnings("unused")
 	private JPanel crearPanelCheckIn() {
 		cbReservaEntrada = new JComboBox<>();
 		txtClienteEntrada = new JTextField();
@@ -99,6 +100,8 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		return panel;
 	}
 
+	//Crear el formulario de la pestaña de check-out
+	@SuppressWarnings("unused")
 	private JPanel crearPanelCheckOut() {
 		cbReservaSalida = new JComboBox<>();
 		txtClienteSalida = new JTextField();
@@ -131,6 +134,7 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		return panel;
 	}
 
+	//Poner las reservas confirmadas en check-in y las que están en curso en check-out
 	private void cargarReservas() {
 		cbReservaEntrada.removeAllItems();
 		cbReservaSalida.removeAllItems();
@@ -145,6 +149,7 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		mostrarDatos(false);
 	}
 
+	//Rellenar los campos con los datos de la reserva seleccionada
 	private void mostrarDatos(boolean entrada) {
 		Reserva r = (Reserva) (entrada ? cbReservaEntrada : cbReservaSalida).getSelectedItem();
 		String cliente = r == null ? "" : r.getCliente().mostrarInformacion();
@@ -161,6 +166,7 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		}
 	}
 
+	//Hacer el check-in: la reserva pasa a EN_CURSO y la habitación a OCUPADA
 	private void confirmarCheckIn() {
 		Reserva r = (Reserva) cbReservaEntrada.getSelectedItem();
 		if (r == null || r.getEstadoReserva() != EstadoReserva.CONFIRMADA) {
@@ -201,6 +207,7 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		Refrescable.refrescarVentanas(this);
 	}
 
+	//Hacer el check-out: finalizar la reserva, generar la factura y empezar la limpieza
 	private void confirmarCheckOut() {
 		Reserva r = (Reserva) cbReservaSalida.getSelectedItem();
 		if (r == null || r.getEstadoReserva() != EstadoReserva.EN_CURSO) {
@@ -233,6 +240,7 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		new VentanaFacturacion(reservas).setVisible(true);
 	}
 
+	//Comprobar que las nuevas fechas no se solapan con otra reserva de la misma habitación
 	private boolean fechasLibres(Reserva original, LocalDate entrada, LocalDate salida) {
 		Reserva prueba = new Reserva(original.getIdReserva(), original.getCliente(), original.getHabitacion(), entrada, salida, original.getNumeroHuespedes());
 		for (Reserva r : reservas) {

@@ -25,584 +25,348 @@ import javax.swing.RowFilter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
-import domain.Cliente;
 import db.ClienteDAO;
+import domain.Cliente;
 
 public class VentanaClientes extends JFrame implements Refrescable {
 
-    private static final long serialVersionUID = 1L;
-
-    // ATRIBUTOS
-    private List<Cliente> clientes;
-
-    private JTable tablaClientes;
-    private DefaultTableModel modeloTabla;
-    private TableRowSorter<DefaultTableModel> ordenador;
-
-    private JButton btnAnadir;
-    private JButton btnModificar;
-    private JButton btnEliminar;
-    private JButton btnBuscar;
-    private JButton btnMostrarTodos;
-
-    private JTextField txtBuscar;
-
-    private int siguienteId = 1;
-
-    // CONSTRUCTOR
-    public VentanaClientes(List<Cliente> clientes) {
-
-        this.clientes = clientes;
-
-        for (Cliente c : clientes) {
-            siguienteId = Math.max(
-                siguienteId, c.getIdCliente() + 1
-            );
-        }
-
-        setTitle("Gestión de Clientes");
-        setSize(950, 550);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLocationRelativeTo(null);
-
-        inicializarComponentes();
-        mostrarClientes();
-    }
-
-    @Override
-    public void refrescar() {
-        mostrarClientes();
-    }
-
-    // INICIALIZAR COMPONENTES
-    private void inicializarComponentes() {
-
-        setLayout(new BorderLayout());
-
-        // TABLA DE CLIENTES
-        String[] columnas = {
-            "ID", "Nombre", "Apellidos", "DNI",
-            "Teléfono", "Email", "Dirección", "Frecuente"
-        };
-
-        modeloTabla = new DefaultTableModel(columnas, 0) {
-
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-
-            @Override
-            public Class<?> getColumnClass(int columna) {
-
-                if (columna == 0) {
-                    return Integer.class;
-                }
-
-                if (columna == 7) {
-                    return Boolean.class;
-                }
-
-                return String.class;
-            }
-        };
-
-        tablaClientes = new JTable(modeloTabla);
-        tablaClientes.setRowHeight(25);
-
-        tablaClientes.setSelectionMode(
-            ListSelectionModel.SINGLE_SELECTION
-        );
-
-        ordenador = new TableRowSorter<>(modeloTabla);
-        tablaClientes.setRowSorter(ordenador);
-
-        add(new JScrollPane(tablaClientes),
-            BorderLayout.CENTER);
-
-        // PANEL DE BÚSQUEDA
-        JPanel panelBusqueda = new JPanel(new FlowLayout());
-
-        panelBusqueda.add(new JLabel("Buscar cliente:"));
-
-        txtBuscar = new JTextField(20);
-        btnBuscar = new JButton("Buscar");
-        btnMostrarTodos = new JButton("Mostrar todos");
-
-        panelBusqueda.add(txtBuscar);
-        panelBusqueda.add(btnBuscar);
-        panelBusqueda.add(btnMostrarTodos);
-
-        add(panelBusqueda, BorderLayout.NORTH);
-
-        // PANEL DE BOTONES
-        JPanel panelBotones = new JPanel(new FlowLayout());
-
-        btnAnadir = new JButton("Añadir");
-        btnModificar = new JButton("Modificar");
-        btnEliminar = new JButton("Eliminar");
-
-        panelBotones.add(btnAnadir);
-        panelBotones.add(btnModificar);
-        panelBotones.add(btnEliminar);
-
-        add(panelBotones, BorderLayout.SOUTH);
-
-        // EVENTOS
-        btnAnadir.addActionListener(e -> anadirCliente());
-
-        btnModificar.addActionListener(e -> modificarCliente());
-
-        btnEliminar.addActionListener(e -> eliminarCliente());
-
-        btnBuscar.addActionListener(e -> buscarCliente());
-
-        btnMostrarTodos.addActionListener(e -> {
-            txtBuscar.setText("");
-            ordenador.setRowFilter(null);
-        });
-
-        // BUSCAR CON ENTER
-        txtBuscar.addActionListener(e -> buscarCliente());
-
-        // DOBLE CLIC PARA MODIFICAR
-        tablaClientes.addMouseListener(new MouseAdapter() {
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-
-                if (e.getClickCount() == 2) {
-                    modificarCliente();
-                }
-            }
-        });
-
-        // SUPR PARA ELIMINAR
-        tablaClientes.addKeyListener(new KeyAdapter() {
-
-            @Override
-            public void keyPressed(KeyEvent e) {
-
-                if (e.getKeyCode() == KeyEvent.VK_DELETE) {
-                    eliminarCliente();
-                }
-            }
-        });
-    }
-
-    // MOSTRAR CLIENTES
-    public void mostrarClientes() {
-
-        modeloTabla.setRowCount(0);
-
-        for (Cliente cliente : clientes) {
-
-            Object[] fila = {
-                cliente.getIdCliente(),
-                cliente.getNombre(),
-                cliente.getApellidos(),
-                cliente.getDni(),
-                cliente.getTelefono(),
-                cliente.getEmail(),
-                cliente.getDireccion(),
-                cliente.esClienteFrecuente()
-            };
-
-            modeloTabla.addRow(fila);
-        }
-    }
-
-    // CREAR FORMULARIO
-    private JPanel crearFormulario(
-            JTextField txtNombre,
-            JTextField txtApellidos,
-            JTextField txtDni,
-            JTextField txtTelefono,
-            JTextField txtEmail,
-            JTextField txtDireccion,
-            JCheckBox chkFrecuente) {
-
-        JPanel panel = new JPanel(
-            new GridLayout(7, 2, 5, 5)
-        );
-
-        panel.add(new JLabel("Nombre:"));
-        panel.add(txtNombre);
-
-        panel.add(new JLabel("Apellidos:"));
-        panel.add(txtApellidos);
-
-        panel.add(new JLabel("DNI:"));
-        panel.add(txtDni);
-
-        panel.add(new JLabel("Teléfono:"));
-        panel.add(txtTelefono);
-
-        panel.add(new JLabel("Email:"));
-        panel.add(txtEmail);
-
-        panel.add(new JLabel("Dirección:"));
-        panel.add(txtDireccion);
-
-        panel.add(new JLabel("Cliente frecuente:"));
-        panel.add(chkFrecuente);
-
-        return panel;
-    }
-
-    // AÑADIR CLIENTE
-    public void anadirCliente() {
-
-        JTextField txtNombre = new JTextField();
-        JTextField txtApellidos = new JTextField();
-        JTextField txtDni = new JTextField();
-        JTextField txtTelefono = new JTextField();
-        JTextField txtEmail = new JTextField();
-        JTextField txtDireccion = new JTextField();
-
-        JCheckBox chkFrecuente = new JCheckBox("Sí");
-
-        JPanel panel = crearFormulario(
-            txtNombre, txtApellidos, txtDni,
-            txtTelefono, txtEmail, txtDireccion,
-            chkFrecuente
-        );
-
-        while (true) {
-
-            int opcion = JOptionPane.showConfirmDialog(
-                this,
-                panel,
-                "Añadir cliente",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-            );
-
-            if (opcion != JOptionPane.OK_OPTION) {
-                return;
-            }
-
-            String nombre = txtNombre.getText().trim();
-            String apellidos = txtApellidos.getText().trim();
-            String dni = txtDni.getText().trim();
-            String telefono = txtTelefono.getText().trim();
-            String email = txtEmail.getText().trim();
-            String direccion = txtDireccion.getText().trim();
-
-            if (nombre.isEmpty() || apellidos.isEmpty()
-                    || dni.isEmpty()) {
-
-                Estilo.error(this, "Nombre, apellidos y DNI son obligatorios.");
-
-                continue;
-            }
-            
-            String errorDatos = Cliente.comprobarDatos(dni, telefono, email);
-            if (errorDatos != null) {
-
-                Estilo.error(this, errorDatos);
-
-                continue;
-            }
-
-            if (existeDni(dni, -1)) {
-
-                Estilo.error(this, "Ya existe un cliente con ese DNI.");
-
-                continue;
-            }
-
-            // Calcular el siguiente identificador disponible
-            for (Cliente c : clientes) {
-                siguienteId = Math.max(
-                    siguienteId, c.getIdCliente() + 1
-                );
-            }
-
-            Cliente nuevoCliente = new Cliente(
-                siguienteId,
-                nombre,
-                apellidos,
-                dni,
-                telefono,
-                email,
-                direccion
-            );
-
-            nuevoCliente.establecerClienteFrecuente(
-                chkFrecuente.isSelected()
-            );
-
-            // Guardar en la base de datos
-            try {
-
-                ClienteDAO.insertarCliente(nuevoCliente);
-
-                clientes.add(nuevoCliente);
-                siguienteId++;
-
-            } catch (SQLException e) {
-
-                mostrarError("guardar", e);
-                return;
-            }
-
-            mostrarClientes();
-            Refrescable.refrescarVentanas(this);
-
-            Estilo.info(this, "Cliente añadido correctamente.");
-
-            return;
-        }
-    }
-
-    // MODIFICAR CLIENTE
-    public void modificarCliente() {
-
-        Cliente cliente = obtenerClienteSeleccionado();
-
-        if (cliente == null) {
-            return;
-        }
-
-        JTextField txtNombre =
-            new JTextField(cliente.getNombre());
-
-        JTextField txtApellidos =
-            new JTextField(cliente.getApellidos());
-
-        JTextField txtDni =
-            new JTextField(cliente.getDni());
-
-        JTextField txtTelefono =
-            new JTextField(cliente.getTelefono());
-
-        JTextField txtEmail =
-            new JTextField(cliente.getEmail());
-
-        JTextField txtDireccion =
-            new JTextField(cliente.getDireccion());
-
-        JCheckBox chkFrecuente = new JCheckBox("Sí");
-
-        chkFrecuente.setSelected(
-            cliente.esClienteFrecuente()
-        );
-
-        JPanel panel = crearFormulario(
-            txtNombre, txtApellidos, txtDni,
-            txtTelefono, txtEmail, txtDireccion,
-            chkFrecuente
-        );
-
-        while (true) {
-
-            int opcion = JOptionPane.showConfirmDialog(
-                this,
-                panel,
-                "Modificar cliente",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-            );
-
-            if (opcion != JOptionPane.OK_OPTION) {
-                return;
-            }
-
-            String nombre = txtNombre.getText().trim();
-            String apellidos = txtApellidos.getText().trim();
-            String dni = txtDni.getText().trim();
-
-            if (nombre.isEmpty() || apellidos.isEmpty()
-                    || dni.isEmpty()) {
-
-                Estilo.error(this, "Nombre, apellidos y DNI son obligatorios.");
-
-                continue;
-            }
-            
-            String errorDatos = Cliente.comprobarDatos(dni,txtTelefono.getText().trim(), txtEmail.getText().trim());
-                if (errorDatos != null) {
-                    Estilo.error(this, errorDatos);
-                    continue;
-                }
-
-            if (existeDni(dni, cliente.getIdCliente())) {
-
-                Estilo.error(this, "Ese DNI pertenece a otro cliente.");
-
-                continue;
-            }
-
-            Cliente modificado = new Cliente(
-                cliente.getIdCliente(),
-                nombre,
-                apellidos,
-                dni,
-                txtTelefono.getText().trim(),
-                txtEmail.getText().trim(),
-                txtDireccion.getText().trim()
-            );
-
-            modificado.establecerClienteFrecuente(
-                chkFrecuente.isSelected()
-            );
-
-            // Actualizar la base de datos
-            try {
-
-                ClienteDAO.modificarCliente(modificado);
-
-                cliente.setNombre(modificado.getNombre());
-                cliente.setApellidos(modificado.getApellidos());
-                cliente.setDni(modificado.getDni());
-                cliente.setTelefono(modificado.getTelefono());
-                cliente.setEmail(modificado.getEmail());
-                cliente.setDireccion(modificado.getDireccion());
-
-                cliente.establecerClienteFrecuente(
-                    modificado.esClienteFrecuente()
-                );
-
-            } catch (SQLException e) {
-
-                mostrarError("modificar", e);
-                return;
-            }
-
-            mostrarClientes();
-            Refrescable.refrescarVentanas(this);
-
-            Estilo.info(this, "Cliente modificado correctamente.");
-
-            return;
-        }
-    }
-
-    // ELIMINAR CLIENTE
-    public void eliminarCliente() {
-
-        Cliente cliente = obtenerClienteSeleccionado();
-
-        if (cliente == null) {
-            return;
-        }
-
-        int confirmacion = JOptionPane.showConfirmDialog(
-            this,
-            "¿Quieres eliminar al cliente "
-                + cliente.getNombre() + " "
-                + cliente.getApellidos() + "?",
-            "Confirmar eliminación",
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.WARNING_MESSAGE
-        );
-
-        if (confirmacion == JOptionPane.YES_OPTION) {
-
-            try {
-
-                ClienteDAO.eliminarCliente(
-                    cliente.getIdCliente()
-                );
-
-                clientes.remove(cliente);
-
-            } catch (SQLException e) {
-
-                // Un cliente con reservas no se puede borrar
-                if (e.getMessage() != null
-                        && e.getMessage().contains("FOREIGN KEY")) {
-
-                    Estilo.error(this, "No se puede eliminar el cliente porque tiene reservas.");
-
-                    return;
-                }
-
-                mostrarError("eliminar", e);
-                return;
-            }
-
-            mostrarClientes();
-
-            Estilo.info(this, "Cliente eliminado correctamente.");
-        }
-    }
-
-    // MOSTRAR ERRORES DE LA BASE DE DATOS
-    private void mostrarError(
-            String operacion, SQLException e) {
-
-        Estilo.error(this, "No se ha podido " + operacion + " el cliente: " + e.getMessage());
-    }
-
-    // BUSCAR CLIENTES
-    public void buscarCliente() {
-
-        String texto = txtBuscar.getText().trim();
-
-        if (texto.isEmpty()) {
-            ordenador.setRowFilter(null);
-            return;
-        }
-
-        ordenador.setRowFilter(
-            RowFilter.regexFilter(
-                "(?i)" + Pattern.quote(texto),
-                1, 2, 3
-            )
-        );
-    }
-
-    // COMPROBAR DNI DUPLICADO
-    private boolean existeDni(String dni, int idExcluir) {
-
-        for (Cliente cliente : clientes) {
-
-            if (cliente.getIdCliente() != idExcluir
-                    && cliente.getDni().equalsIgnoreCase(dni)) {
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // OBTENER CLIENTE SELECCIONADO
-    private Cliente obtenerClienteSeleccionado() {
-
-        int filaVista = tablaClientes.getSelectedRow();
-
-        if (filaVista == -1) {
-
-            Estilo.aviso(this, "Selecciona primero un cliente.");
-
-            return null;
-        }
-
-        int filaModelo =
-            tablaClientes.convertRowIndexToModel(filaVista);
-
-        int id = (int) modeloTabla.getValueAt(
-            filaModelo, 0
-        );
-
-        return buscarClientePorId(id);
-    }
-
-    // BUSCAR POR ID
-    private Cliente buscarClientePorId(int id) {
-
-        for (Cliente cliente : clientes) {
-
-            if (cliente.getIdCliente() == id) {
-                return cliente;
-            }
-        }
-
-        return null;
-    }
+	private static final long serialVersionUID = 1L;
+	private List<Cliente> clientes;
+	private JTable tablaClientes;
+	private DefaultTableModel modeloTabla;
+	private TableRowSorter<DefaultTableModel> ordenador;
+	private JButton btnAnadir;
+	private JButton btnModificar;
+	private JButton btnEliminar;
+	private JButton btnBuscar;
+	private JButton btnMostrarTodos;
+	private JTextField txtBuscar;
+	private int siguienteId = 1;
+
+	//Crear la ventana y cargar los clientes en la tabla
+	public VentanaClientes(List<Cliente> clientes) {
+		this.clientes = clientes;
+		for (Cliente c : clientes) {
+			siguienteId = Math.max(siguienteId, c.getIdCliente() + 1);
+		}
+		setTitle("Gestión de Clientes");
+		setSize(950, 550);
+		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+		setLocationRelativeTo(null);
+		inicializarComponentes();
+		mostrarClientes();
+	}
+
+	//Volver a cargar la tabla cuando otra ventana cambia algo
+	@Override
+	public void refrescar() {
+		mostrarClientes();
+	}
+
+	//Crear la tabla, el panel de búsqueda, los botones y sus eventos
+	@SuppressWarnings("unused")
+	private void inicializarComponentes() {
+		setLayout(new BorderLayout());
+
+		String[] columnas = { "ID", "Nombre", "Apellidos", "DNI", "Teléfono", "Email", "Dirección", "Frecuente" };
+		modeloTabla = new DefaultTableModel(columnas, 0) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isCellEditable(int fila, int columna) {
+				return false;
+			}
+
+			@Override
+			public Class<?> getColumnClass(int columna) {
+				if (columna == 0) {
+					return Integer.class;
+				}
+				if (columna == 7) {
+					return Boolean.class;
+				}
+				return String.class;
+			}
+		};
+
+		tablaClientes = new JTable(modeloTabla);
+		tablaClientes.setRowHeight(25);
+		tablaClientes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		ordenador = new TableRowSorter<>(modeloTabla);
+		tablaClientes.setRowSorter(ordenador);
+		add(new JScrollPane(tablaClientes), BorderLayout.CENTER);
+
+		JPanel panelBusqueda = new JPanel(new FlowLayout());
+		panelBusqueda.add(new JLabel("Buscar cliente:"));
+		txtBuscar = new JTextField(20);
+		btnBuscar = new JButton("Buscar");
+		btnMostrarTodos = new JButton("Mostrar todos");
+		panelBusqueda.add(txtBuscar);
+		panelBusqueda.add(btnBuscar);
+		panelBusqueda.add(btnMostrarTodos);
+		add(panelBusqueda, BorderLayout.NORTH);
+
+		JPanel panelBotones = new JPanel(new FlowLayout());
+		btnAnadir = new JButton("Añadir");
+		btnModificar = new JButton("Modificar");
+		btnEliminar = new JButton("Eliminar");
+		panelBotones.add(btnAnadir);
+		panelBotones.add(btnModificar);
+		panelBotones.add(btnEliminar);
+		add(panelBotones, BorderLayout.SOUTH);
+
+		btnAnadir.addActionListener(e -> anadirCliente());
+		btnModificar.addActionListener(e -> modificarCliente());
+		btnEliminar.addActionListener(e -> eliminarCliente());
+		btnBuscar.addActionListener(e -> buscarCliente());
+		btnMostrarTodos.addActionListener(e -> {
+			txtBuscar.setText("");
+			ordenador.setRowFilter(null);
+		});
+		txtBuscar.addActionListener(e -> buscarCliente());
+
+		tablaClientes.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				if (e.getClickCount() == 2) {
+					modificarCliente();
+				}
+			}
+		});
+
+		tablaClientes.addKeyListener(new KeyAdapter() {
+			@Override
+			public void keyPressed(KeyEvent e) {
+				if (e.getKeyCode() == KeyEvent.VK_DELETE) {
+					eliminarCliente();
+				}
+			}
+		});
+	}
+
+	//Rellenar la tabla con todos los clientes
+	public void mostrarClientes() {
+		modeloTabla.setRowCount(0);
+		for (Cliente cliente : clientes) {
+			Object[] fila = { cliente.getIdCliente(), cliente.getNombre(), cliente.getApellidos(), cliente.getDni(),
+					cliente.getTelefono(), cliente.getEmail(), cliente.getDireccion(), cliente.esClienteFrecuente() };
+			modeloTabla.addRow(fila);
+		}
+	}
+
+	//Pedir los datos de un cliente nuevo, validarlos y guardarlo
+	public void anadirCliente() {
+		JTextField txtNombre = new JTextField();
+		JTextField txtApellidos = new JTextField();
+		JTextField txtDni = new JTextField();
+		JTextField txtTelefono = new JTextField();
+		JTextField txtEmail = new JTextField();
+		JTextField txtDireccion = new JTextField();
+		JCheckBox chkFrecuente = new JCheckBox("Sí");
+		JPanel panel = crearFormulario(txtNombre, txtApellidos, txtDni, txtTelefono, txtEmail, txtDireccion, chkFrecuente);
+
+		while (true) {
+			int opcion = JOptionPane.showConfirmDialog(this, panel, "Añadir cliente", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+			if (opcion != JOptionPane.OK_OPTION) {
+				return;
+			}
+			String nombre = txtNombre.getText().trim();
+			String apellidos = txtApellidos.getText().trim();
+			String dni = txtDni.getText().trim();
+			String telefono = txtTelefono.getText().trim();
+			String email = txtEmail.getText().trim();
+			String direccion = txtDireccion.getText().trim();
+
+			if (nombre.isEmpty() || apellidos.isEmpty() || dni.isEmpty()) {
+				Estilo.error(this, "Nombre, apellidos y DNI son obligatorios.");
+				continue;
+			}
+			String errorDatos = Cliente.comprobarDatos(dni, telefono, email);
+			if (errorDatos != null) {
+				Estilo.error(this, errorDatos);
+				continue;
+			}
+			if (existeDni(dni, -1)) {
+				Estilo.error(this, "Ya existe un cliente con ese DNI.");
+				continue;
+			}
+
+			for (Cliente c : clientes) {
+				siguienteId = Math.max(siguienteId, c.getIdCliente() + 1);
+			}
+			Cliente nuevoCliente = new Cliente(siguienteId, nombre, apellidos, dni, telefono, email, direccion);
+			nuevoCliente.establecerClienteFrecuente(chkFrecuente.isSelected());
+
+			try {
+				ClienteDAO.insertarCliente(nuevoCliente);
+				clientes.add(nuevoCliente);
+				siguienteId++;
+			} catch (SQLException e) {
+				mostrarError("guardar", e);
+				return;
+			}
+
+			mostrarClientes();
+			Refrescable.refrescarVentanas(this);
+			Estilo.info(this, "Cliente añadido correctamente.");
+			return;
+		}
+	}
+
+	//Modificar los datos del cliente seleccionado
+	public void modificarCliente() {
+		Cliente cliente = obtenerClienteSeleccionado();
+		if (cliente == null) {
+			return;
+		}
+		JTextField txtNombre = new JTextField(cliente.getNombre());
+		JTextField txtApellidos = new JTextField(cliente.getApellidos());
+		JTextField txtDni = new JTextField(cliente.getDni());
+		JTextField txtTelefono = new JTextField(cliente.getTelefono());
+		JTextField txtEmail = new JTextField(cliente.getEmail());
+		JTextField txtDireccion = new JTextField(cliente.getDireccion());
+		JCheckBox chkFrecuente = new JCheckBox("Sí");
+		chkFrecuente.setSelected(cliente.esClienteFrecuente());
+		JPanel panel = crearFormulario(txtNombre, txtApellidos, txtDni, txtTelefono, txtEmail, txtDireccion, chkFrecuente);
+
+		while (true) {
+			int opcion = JOptionPane.showConfirmDialog(this, panel, "Modificar cliente", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+			if (opcion != JOptionPane.OK_OPTION) {
+				return;
+			}
+			String nombre = txtNombre.getText().trim();
+			String apellidos = txtApellidos.getText().trim();
+			String dni = txtDni.getText().trim();
+
+			if (nombre.isEmpty() || apellidos.isEmpty() || dni.isEmpty()) {
+				Estilo.error(this, "Nombre, apellidos y DNI son obligatorios.");
+				continue;
+			}
+			String errorDatos = Cliente.comprobarDatos(dni, txtTelefono.getText().trim(), txtEmail.getText().trim());
+			if (errorDatos != null) {
+				Estilo.error(this, errorDatos);
+				continue;
+			}
+			if (existeDni(dni, cliente.getIdCliente())) {
+				Estilo.error(this, "Ese DNI pertenece a otro cliente.");
+				continue;
+			}
+
+			Cliente modificado = new Cliente(cliente.getIdCliente(), nombre, apellidos, dni, txtTelefono.getText().trim(),
+					txtEmail.getText().trim(), txtDireccion.getText().trim());
+			modificado.establecerClienteFrecuente(chkFrecuente.isSelected());
+
+			try {
+				ClienteDAO.modificarCliente(modificado);
+				cliente.setNombre(modificado.getNombre());
+				cliente.setApellidos(modificado.getApellidos());
+				cliente.setDni(modificado.getDni());
+				cliente.setTelefono(modificado.getTelefono());
+				cliente.setEmail(modificado.getEmail());
+				cliente.setDireccion(modificado.getDireccion());
+				cliente.establecerClienteFrecuente(modificado.esClienteFrecuente());
+			} catch (SQLException e) {
+				mostrarError("modificar", e);
+				return;
+			}
+
+			mostrarClientes();
+			Refrescable.refrescarVentanas(this);
+			Estilo.info(this, "Cliente modificado correctamente.");
+			return;
+		}
+	}
+
+	//Eliminar el cliente seleccionado si no tiene reservas
+	public void eliminarCliente() {
+		Cliente cliente = obtenerClienteSeleccionado();
+		if (cliente == null) {
+			return;
+		}
+		int confirmacion = JOptionPane.showConfirmDialog(this, "¿Quieres eliminar al cliente " + cliente.getNombre() + " " + cliente.getApellidos() + "?",
+				"Confirmar eliminación", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+		if (confirmacion == JOptionPane.YES_OPTION) {
+			try {
+				ClienteDAO.eliminarCliente(cliente.getIdCliente());
+				clientes.remove(cliente);
+			} catch (SQLException e) {
+				if (e.getMessage() != null && e.getMessage().contains("FOREIGN KEY")) {
+					Estilo.error(this, "No se puede eliminar el cliente porque tiene reservas.");
+					return;
+				}
+				mostrarError("eliminar", e);
+				return;
+			}
+			mostrarClientes();
+			Estilo.info(this, "Cliente eliminado correctamente.");
+		}
+	}
+
+	//Filtrar la tabla por nombre, apellidos o DNI
+	public void buscarCliente() {
+		String texto = txtBuscar.getText().trim();
+		if (texto.isEmpty()) {
+			ordenador.setRowFilter(null);
+			return;
+		}
+		ordenador.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(texto), 1, 2, 3));
+	}
+
+	//Crear el panel del formulario con los campos del cliente
+	private JPanel crearFormulario(JTextField txtNombre, JTextField txtApellidos, JTextField txtDni, JTextField txtTelefono,
+			JTextField txtEmail, JTextField txtDireccion, JCheckBox chkFrecuente) {
+		JPanel panel = new JPanel(new GridLayout(7, 2, 5, 5));
+		panel.add(new JLabel("Nombre:"));
+		panel.add(txtNombre);
+		panel.add(new JLabel("Apellidos:"));
+		panel.add(txtApellidos);
+		panel.add(new JLabel("DNI:"));
+		panel.add(txtDni);
+		panel.add(new JLabel("Teléfono:"));
+		panel.add(txtTelefono);
+		panel.add(new JLabel("Email:"));
+		panel.add(txtEmail);
+		panel.add(new JLabel("Dirección:"));
+		panel.add(txtDireccion);
+		panel.add(new JLabel("Cliente frecuente:"));
+		panel.add(chkFrecuente);
+		return panel;
+	}
+
+	//Mostrar un error de la base de datos
+	private void mostrarError(String operacion, SQLException e) {
+		Estilo.error(this, "No se ha podido " + operacion + " el cliente: " + e.getMessage());
+	}
+
+	//Comprobar si otro cliente tiene ya ese DNI
+	private boolean existeDni(String dni, int idExcluir) {
+		for (Cliente cliente : clientes) {
+			if (cliente.getIdCliente() != idExcluir && cliente.getDni().equalsIgnoreCase(dni)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	//Devolver el cliente seleccionado en la tabla o avisar si no hay ninguno
+	private Cliente obtenerClienteSeleccionado() {
+		int filaVista = tablaClientes.getSelectedRow();
+		if (filaVista == -1) {
+			Estilo.aviso(this, "Selecciona primero un cliente.");
+			return null;
+		}
+		int filaModelo = tablaClientes.convertRowIndexToModel(filaVista);
+		int id = (int) modeloTabla.getValueAt(filaModelo, 0);
+		return buscarClientePorId(id);
+	}
+
+	//Buscar un cliente por su id
+	private Cliente buscarClientePorId(int id) {
+		for (Cliente cliente : clientes) {
+			if (cliente.getIdCliente() == id) {
+				return cliente;
+			}
+		}
+		return null;
+	}
 }

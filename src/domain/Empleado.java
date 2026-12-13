@@ -16,11 +16,11 @@ public class Empleado {
 		this.idEmpleado = idEmpleado;
 		this.nombre = nombre;
 		this.usuario = usuario;
-		this.passwordHash = hashear(password); // nunca se guarda la contraseña en claro IA(UNAI)
+		this.passwordHash = hashear(password); //Nunca se guarda la contraseña en claro IA(UNAI)
 		this.tipo = tipo;
 	}
 
-	// Convierte la contraseña en un hash SHA-256 AYUDADO POR LA IA(UNAI)
+	//Convierte la contraseña en un hash SHA-256 AYUDADO POR LA IA(UNAI)
 	public static String hashear(String password) {
 		try {
 			MessageDigest md = MessageDigest.getInstance("SHA-256");

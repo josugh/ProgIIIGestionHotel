@@ -50,19 +50,19 @@ import domain.IncidenciasHabitacion;
 import domain.Reserva;
 import domain.TipoEmpleado;
 import domain.TipoHabitacion;
+import hilos.HiloLimpieza;
 
 public class PanelHabitaciones extends JFrame implements Refrescable {
 
 	private static final long serialVersionUID = 1L;
-
 	private static final String CARPETA_EXPORTACION = "exportaciones";
+
 	private Hotel hotel;
 	private List<Habitacion> habitaciones;
 	private List<Habitacion> visibles = new ArrayList<>();
 	private List<IncidenciasHabitacion> incidencias;
 	private int siguienteIdIncidencia = 1;
 	private boolean puedeGestionar;
-
 	private DefaultTableModel modelo;
 	private JTable tabla;
 	private JTextField txtBuscar;
@@ -71,6 +71,8 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 	private JProgressBar barraProgreso;
 	private JButton btnExportar;
 
+	//Crear la ventana con el filtro, la tabla y los botones según los permisos del empleado
+	@SuppressWarnings("unused")
 	public PanelHabitaciones(Hotel hotel, Empleado empleado) {
 		this.hotel = hotel;
 		this.habitaciones = hotel.getHabitaciones();
@@ -218,26 +220,23 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		cargarTabla();
 	}
 
+	//Volver a cargar la tabla cuando otra ventana cambia algo
 	@Override
 	public void refrescar() {
 		cargarTabla();
 	}
 
-	private interface OperacionBD {
-		void ejecutar() throws SQLException;
+	//Iniciar la limpieza de una habitación
+	public static void iniciarLimpieza(Habitacion h) {
+		HiloLimpieza.iniciar(h);
 	}
 
-	private boolean guardarEnBD(OperacionBD operacion) {
-		try {
-			operacion.ejecutar();
-			Refrescable.refrescarVentanas(this);
-			return true;
-		} catch (SQLException e) {
-			Estilo.error(this, "No se ha podido guardar en la base de datos: " + e.getMessage());
-			return false;
-		}
+	//Iniciar la limpieza teniendo en cuenta las reservas para el estado final
+	public static void iniciarLimpieza(Habitacion h, List<Reserva> reservas) {
+		HiloLimpieza.iniciar(h, reservas);
 	}
 
+	//Rellenar la tabla con las habitaciones que cumplen el filtro y mantener la selección
 	private void cargarTabla() {
 		String texto = txtBuscar.getText().trim();
 		Object estado = cbEstado.getSelectedItem();
@@ -254,8 +253,8 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		modelo.setRowCount(0);
 		for (Habitacion h : visibles) {
 			String textoEstado = h.getEstado().toString();
-			if (hilos.HiloLimpieza.estaEnLimpieza(h)) {
-				textoEstado += " (" + hilos.HiloLimpieza.segundosRestantes(h) + " s)";
+			if (HiloLimpieza.estaEnLimpieza(h)) {
+				textoEstado += " (" + HiloLimpieza.segundosRestantes(h) + " s)";
 			}
 			modelo.addRow(new Object[] { h.getNumero(), h.getPlanta(), h.getTipo(), h.getTipo().getCapacidad() + " pers.", Estilo.euros(h.getPrecioNoche()), textoEstado });
 		}
@@ -266,6 +265,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		actualizarResumen();
 	}
 
+	//Contar las habitaciones de cada estado y calcular la ocupación
 	private void actualizarResumen() {
 		int[] contador = new int[EstadoHabitacion.values().length];
 		for (Habitacion h : habitaciones) {
@@ -280,6 +280,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		lblResumen.setText(texto);
 	}
 
+	//Devolver la habitación seleccionada o avisar si no hay ninguna
 	private Habitacion seleccionada() {
 		int fila = tabla.getSelectedRow();
 		if (fila == -1) {
@@ -289,6 +290,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		return visibles.get(fila);
 	}
 
+	//Formulario para crear o editar una habitación; devuelve null si se cancela o hay errores
 	private Habitacion formulario(Habitacion h) {
 		JTextField txtNumero = new JTextField(h == null ? "" : String.valueOf(h.getNumero()));
 		JTextField txtPlanta = new JTextField(h == null ? "" : String.valueOf(h.getPlanta()));
@@ -328,6 +330,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		return new Habitacion(numero, planta, (TipoHabitacion) cbTipo.getSelectedItem(), precio, h == null ? EstadoHabitacion.DISPONIBLE : h.getEstado());
 	}
 
+	//Añadir una habitación nueva
 	private void anadir() {
 		Habitacion nueva = formulario(null);
 		if (nueva == null) {
@@ -340,6 +343,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		cargarTabla();
 	}
 
+	//Editar la planta, el tipo y el precio de la habitación seleccionada
 	private void editar() {
 		Habitacion h = seleccionada();
 		if (h == null) {
@@ -356,6 +360,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		cargarTabla();
 	}
 
+	//Eliminar la habitación seleccionada si no aparece en ninguna reserva
 	private void eliminar() {
 		Habitacion h = seleccionada();
 		if (h == null) {
@@ -382,6 +387,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		cargarTabla();
 	}
 
+	//Cambiar el precio de todas las habitaciones de un tipo
 	private void cambiarTarifas() {
 		JComboBox<TipoHabitacion> cbTipo = new JComboBox<>(TipoHabitacion.values());
 		JTextField txtPrecio = new JTextField();
@@ -414,14 +420,45 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		Estilo.info(this, "Se ha cambiado el precio de " + cambiadas + " habitaciones de tipo " + tipo + ".");
 	}
 
-	public static void iniciarLimpieza(Habitacion h) {
-		hilos.HiloLimpieza.iniciar(h);
+	//Mostrar los cambios de precio de la habitación seleccionada
+	private void verHistorialTarifas() {
+		Habitacion h = seleccionada();
+		if (h == null) {
+			return;
+		}
+		List<Object[]> filas;
+		try {
+			filas = HabitacionesDAO.obtenerHistorialTarifas(h.getNumero());
+		} catch (SQLException e) {
+			Estilo.error(this, "No se ha podido leer el historial: " + e.getMessage());
+			return;
+		}
+		if (filas.isEmpty()) {
+			Estilo.info(this, "La habitación " + h.getNumero() + " no ha cambiado de precio.");
+			return;
+		}
+		DefaultTableModel modeloHistorial = new DefaultTableModel(new String[] { "Fecha", "Precio anterior", "Precio nuevo", "Diferencia" }, 0) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isCellEditable(int row, int column) {
+				return false;
+			}
+		};
+		for (Object[] fila : filas) {
+			double anterior = (double) fila[1];
+			double nuevo = (double) fila[2];
+			String diferencia = (nuevo > anterior ? "+" : "") + Estilo.euros(nuevo - anterior);
+			modeloHistorial.addRow(new Object[] { fila[0], Estilo.euros(anterior), Estilo.euros(nuevo), diferencia });
+		}
+		JTable tablaHistorial = new JTable(modeloHistorial);
+		tablaHistorial.setRowHeight(22);
+		JScrollPane scroll = new JScrollPane(tablaHistorial);
+		scroll.setPreferredSize(new Dimension(420, 160));
+		JOptionPane.showMessageDialog(this, scroll, "Historial de tarifas de la habitación " + h.getNumero(), JOptionPane.PLAIN_MESSAGE);
 	}
 
-	public static void iniciarLimpieza(Habitacion h, List<Reserva> reservas) {
-		hilos.HiloLimpieza.iniciar(h, reservas);
-	}
-
+	//Abrir una incidencia en la habitación seleccionada y ponerla en mantenimiento
 	private void nuevaIncidencia() {
 		Habitacion h = seleccionada();
 		if (h == null) {
@@ -431,7 +468,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 			Estilo.error(this, "No se puede poner en mantenimiento una habitación ocupada.");
 			return;
 		}
-		if (hilos.HiloLimpieza.estaEnLimpieza(h)) {
+		if (HiloLimpieza.estaEnLimpieza(h)) {
 			Estilo.aviso(this, "La habitación " + h.getNumero() + " se está limpiando. Espera a que termine.");
 			return;
 		}
@@ -457,6 +494,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		cargarTabla();
 	}
 
+	//Ver las incidencias de la habitación seleccionada y resolverlas, editarlas o eliminarlas
 	private void verIncidencias() {
 		Habitacion h = seleccionada();
 		if (h == null) {
@@ -515,6 +553,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		cargarTabla();
 	}
 
+	//Mantenimiento si quedan incidencias pendientes; si no, DISPONIBLE o RESERVADA según sus reservas
 	private void recalcularEstado(Habitacion h) {
 		for (IncidenciasHabitacion inc : incidencias) {
 			if (inc.getHabitacion() == h && !inc.isResuelta()) {
@@ -530,43 +569,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		}
 	}
 
-	private void verHistorialTarifas() {
-		Habitacion h = seleccionada();
-		if (h == null) {
-			return;
-		}
-		List<Object[]> filas;
-		try {
-			filas = HabitacionesDAO.obtenerHistorialTarifas(h.getNumero());
-		} catch (SQLException e) {
-			Estilo.error(this, "No se ha podido leer el historial: " + e.getMessage());
-			return;
-		}
-		if (filas.isEmpty()) {
-			Estilo.info(this, "La habitación " + h.getNumero() + " no ha cambiado de precio.");
-			return;
-		}
-		DefaultTableModel modeloHistorial = new DefaultTableModel(new String[] { "Fecha", "Precio anterior", "Precio nuevo", "Diferencia" }, 0) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public boolean isCellEditable(int row, int column) {
-				return false;
-			}
-		};
-		for (Object[] fila : filas) {
-			double anterior = (double) fila[1];
-			double nuevo = (double) fila[2];
-			String diferencia = (nuevo > anterior ? "+" : "") + Estilo.euros(nuevo - anterior);
-			modeloHistorial.addRow(new Object[] { fila[0], Estilo.euros(anterior), Estilo.euros(nuevo), diferencia });
-		}
-		JTable tablaHistorial = new JTable(modeloHistorial);
-		tablaHistorial.setRowHeight(22);
-		JScrollPane scroll = new JScrollPane(tablaHistorial);
-		scroll.setPreferredSize(new Dimension(420, 160));
-		JOptionPane.showMessageDialog(this, scroll, "Historial de tarifas de la habitación " + h.getNumero(), JOptionPane.PLAIN_MESSAGE);
-	}
-
+	//Buscar la combinación de habitaciones libres más barata para un grupo
 	private void buscarParaGrupo() {
 		JTextField txtPersonas = new JTextField("4");
 		JSpinner selEntrada = Estilo.selectorFecha(LocalDate.now());
@@ -610,6 +613,7 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		Estilo.info(this, texto);
 	}
 
+	//Exportar habitaciones e incidencias a CSV en un hilo aparte con barra de progreso
 	private void exportarCSV() {
 		List<Habitacion> copiaHabitaciones = new ArrayList<>(habitaciones);
 		List<IncidenciasHabitacion> copiaIncidencias = new ArrayList<>(incidencias);
@@ -657,11 +661,28 @@ public class PanelHabitaciones extends JFrame implements Refrescable {
 		hilo.start();
 	}
 
+	//Actualizar la barra de progreso desde el hilo de exportación
 	private void actualizarProgreso(int hechas, int total) {
 		int progreso = total == 0 ? 100 : hechas * 100 / total;
 		SwingUtilities.invokeLater(() -> {
 			barraProgreso.setValue(progreso);
 			barraProgreso.setString("Exportando " + hechas + " de " + total);
 		});
+	}
+
+	//Ejecutar una operación en la base de datos, mostrar el error si falla y refrescar las demás ventanas
+	private boolean guardarEnBD(OperacionBD operacion) {
+		try {
+			operacion.ejecutar();
+			Refrescable.refrescarVentanas(this);
+			return true;
+		} catch (SQLException e) {
+			Estilo.error(this, "No se ha podido guardar en la base de datos: " + e.getMessage());
+			return false;
+		}
+	}
+
+	private interface OperacionBD {
+		void ejecutar() throws SQLException;
 	}
 }
