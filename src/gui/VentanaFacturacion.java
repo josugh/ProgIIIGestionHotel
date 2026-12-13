@@ -17,6 +17,7 @@ import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
@@ -78,7 +79,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         }
     }
 
-    // Crear el selector de reserva, las tres tablas y los botones
+    // Crear las tablas y los botones
     private void crearVentana() {
 
         JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
@@ -88,7 +89,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
 
         setContentPane(panelPrincipal);
 
-        // SELECTOR DE RESERVAS
+        // Selector de reservas
         JPanel panelSuperior = new JPanel(new FlowLayout());
 
         cbReserva = new JComboBox<>();
@@ -98,7 +99,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
 
         panelPrincipal.add(panelSuperior, BorderLayout.NORTH);
 
-        // PANEL CON LAS TRES TABLAS
+        // Panel con las tres tablas
         JPanel panelTablas = new JPanel(new GridLayout(3, 1, 10, 10));
 
         // TABLA 1: Datos de la reserva
@@ -157,7 +158,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
 
             @Override
             public boolean isCellEditable(int fila, int columna) {
-                // Solo se puede modificar el descuento
+                // Solo se puede cambiar el descuento
                 return fila == 2 && columna == 1;
             }
         };
@@ -173,7 +174,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
 
         panelPrincipal.add(panelTablas, BorderLayout.CENTER);
 
-        // BOTONES
+        // Botones
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 
         btnCalcular = new JButton("Calcular factura");
@@ -186,7 +187,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         panelBotones.add(btnPagada);
         panelBotones.add(btnExportar);
 
-        // BARRA DE PROGRESO
+        // Barra de progreso para el descuento
         barraProgreso = new JProgressBar(0, 100);
         barraProgreso.setStringPainted(true);
         barraProgreso.setVisible(false);
@@ -198,7 +199,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
 
         panelPrincipal.add(panelInferior, BorderLayout.SOUTH);
 
-        // EVENTOS DE LOS BOTONES
+        // Eventos de los botones
         ActionListener acciones = evento -> {
 
             Object origen = evento.getSource();
@@ -388,11 +389,10 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         btnPagada.setEnabled(false);
         btnExportar.setEnabled(false);
 
-        // Creamos el hilo que hemos programado en otra clase
         HiloDescuento hilo = new HiloDescuento(
                 barraProgreso,
 
-                // Cuando el hilo termina correctamente
+                // Cuando termina el hilo
                 () -> {
                     modeloResumen.setValueAt(
                             Estilo.euros(total), 3, 1);
@@ -403,7 +403,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
                     terminarCalculo();
                 },
 
-                // Si el hilo es interrumpido
+                // Si el hilo se interrumpe
                 () -> {
                     modeloResumen.setValueAt("No calculado", 3, 1);
                     barraProgreso.setString("Cálculo interrumpido");
@@ -430,7 +430,6 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         btnCalcular.setEnabled(disponible);
         btnGuardar.setEnabled(disponible);
         btnExportar.setEnabled(disponible);
-
         btnPagada.setEnabled(disponible && !factura.isPagada());
     }
 
@@ -472,12 +471,22 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         Estilo.info(this, "Factura guardada correctamente.");
     }
 
-    // Marcamos la factura como pagada
+    // Pedimos confirmacion antes de marcar una factura como pagada
     private void marcarPagada() {
 
         Factura factura = obtenerFactura();
 
         if (factura == null || factura.isPagada()) {
+            return;
+        }
+
+        int opcion = JOptionPane.showConfirmDialog(this,
+                "¿Quieres marcar como pagada la factura "
+                        + factura.getIdFactura() + "?",
+                "Confirmar pago", JOptionPane.YES_NO_OPTION);
+
+        // Si pulsamos No, no cambiamos nada
+        if (opcion != JOptionPane.YES_OPTION) {
             return;
         }
 
@@ -563,7 +572,6 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
     // Comprobamos que el descuento introducido sea correcto
     private Double obtenerDescuento() {
 
-        // Guardamos el valor si se esta editando la celda
         if (tablaResumen.isEditing()) {
 
             if (!tablaResumen.getCellEditor().stopCellEditing()) {
@@ -572,11 +580,13 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         }
 
         try {
-
             Object valor = modeloResumen.getValueAt(2, 1);
 
-            String texto = valor == null
-                    ? "" : valor.toString().trim();
+            String texto = "";
+
+            if (valor != null) {
+                texto = valor.toString().trim();
+            }
 
             double descuento = Double.parseDouble(
                     texto.replace(",", "."));
