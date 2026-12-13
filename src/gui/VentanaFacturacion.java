@@ -1,3 +1,4 @@
+
 package gui;
 
 import java.awt.BorderLayout;
@@ -136,7 +137,9 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
 
             @Override
             public boolean isCellEditable(int fila, int columna) {
-                return fila == 2 && columna == 1;
+                Factura factura = obtenerFactura();
+                return fila == 2 && columna == 1
+                        && factura != null && !factura.isPagada();
             }
         };
         tablaResumen = new JTable(modeloResumen);
@@ -256,11 +259,13 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
                 && reserva.getEstadoReserva() == EstadoReserva.FINALIZADA
                 && factura != null;
 
-        btnCalcular.setEnabled(definitiva);
-        btnGuardar.setEnabled(definitiva);
+        // Una factura pagada solo se puede consultar y exportar
+        boolean sePuedeModificar = definitiva && !factura.isPagada();
+        btnCalcular.setEnabled(sePuedeModificar);
+        btnGuardar.setEnabled(sePuedeModificar);
         btnExportar.setEnabled(definitiva);
-        btnPagada.setEnabled(definitiva && !factura.isPagada());
-        tablaResumen.setEnabled(definitiva);
+        btnPagada.setEnabled(sePuedeModificar);
+        tablaResumen.setEnabled(sePuedeModificar);
 
         if (reserva == null) {
             lblEstado.setText("No hay reservas en curso o finalizadas");
@@ -323,7 +328,7 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         }
 
         Factura factura = obtenerFactura();
-        if (factura == null) {
+        if (factura == null || factura.isPagada()) {
             return;
         }
 
@@ -384,14 +389,16 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
     private void terminarCalculo() {
         calculando = false;
         cbReserva.setEnabled(true);
-        tablaResumen.setEnabled(true);
 
         Factura factura = obtenerFactura();
         boolean disponible = factura != null;
-        btnCalcular.setEnabled(disponible);
-        btnGuardar.setEnabled(disponible);
+        boolean sePuedeModificar = disponible && !factura.isPagada();
+
+        tablaResumen.setEnabled(sePuedeModificar);
+        btnCalcular.setEnabled(sePuedeModificar);
+        btnGuardar.setEnabled(sePuedeModificar);
         btnExportar.setEnabled(disponible);
-        btnPagada.setEnabled(disponible && !factura.isPagada());
+        btnPagada.setEnabled(sePuedeModificar);
 
         if (refrescoPendiente) {
             refrescoPendiente = false;
@@ -405,6 +412,11 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
         if (factura == null) {
             return;
         }
+        if (factura.isPagada()) {
+            Estilo.aviso(this, "La factura ya esta pagada y no se puede modificar.");
+            return;
+        }
+
         Double descuento = obtenerDescuento();
         if (descuento == null) {
             return;
@@ -459,6 +471,16 @@ public class VentanaFacturacion extends JFrame implements Refrescable {
     private void exportarFactura() {
         Factura factura = obtenerFactura();
         if (factura == null) {
+            return;
+        }
+
+        // Si el descuento de la tabla es distinto al guardado, avisamos
+        Double descuento = obtenerDescuento();
+        if (descuento == null) {
+            return;
+        }
+        if (descuento != factura.getDescuento()) {
+            Estilo.aviso(this, "Guarda primero el descuento antes de exportar la factura.");
             return;
         }
 
