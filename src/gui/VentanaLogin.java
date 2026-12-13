@@ -35,11 +35,12 @@ public class VentanaLogin extends JFrame {
 	public VentanaLogin(Hotel hotel) {
 		this.hotel = hotel;
 		setTitle("Gestión Hotel - Login");
-		setSize(420, 340); 
+		setSize(420, 480); 
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(EXIT_ON_CLOSE);
 		setResizable(false);
 		getContentPane().setBackground(Tema.FONDO); 
+		Tema.ponerIcono(this); // cerezas como icono de la ventana
 
 		
 		
@@ -60,6 +61,12 @@ public class VentanaLogin extends JFrame {
 		panelLogIn.setLayout(new BoxLayout(panelLogIn, BoxLayout.Y_AXIS));
 		panelLogIn.setBackground(Tema.FONDO);
 		panelLogIn.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0)); 
+
+		//PANEL LOGIN -> LOGO (encima de usuario y contraseña)
+		JLabel labelLogo = new JLabel(Tema.logo("pacha_logo.png", 220));
+		labelLogo.setAlignmentX(CENTER_ALIGNMENT);
+		labelLogo.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+		panelLogIn.add(labelLogo);
 
 
 		//PANEL LOGIN -> PANEL USUARIO

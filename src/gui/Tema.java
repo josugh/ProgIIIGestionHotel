@@ -6,12 +6,16 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.ImageIcon;
 import javax.swing.JComponent;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -90,6 +94,34 @@ public class Tema {
 		return boton;
 	}
 
+	public static JButton botonContorno(String texto, Color color) {
+		JButton boton = new JButton(texto);
+		boton.setFont(SUBTITULO);
+		boton.setForeground(color);
+		boton.setBackground(Color.WHITE);
+		boton.setOpaque(true);
+		boton.setFocusPainted(false);
+		boton.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(color, 1),
+				BorderFactory.createEmptyBorder(6, 16, 6, 16)));
+		boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+		boton.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				boton.setBackground(color);
+				boton.setForeground(Color.WHITE);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e) {
+				boton.setBackground(Color.WHITE);
+				boton.setForeground(color);
+			}
+		});
+		return boton;
+	}
+
 	// Panel blanco con borde fino: sirve de "tarjeta" para formularios y resúmenes
 	public static JPanel tarjeta() {
 		JPanel panel = new JPanel();
@@ -139,6 +171,28 @@ public class Tema {
 
 		scroll.getViewport().setBackground(Color.WHITE);
 		scroll.setBorder(BorderFactory.createLineBorder(BORDE));
+	}
+
+	
+	// en caso de que la imagen no exista ->  devuelve null y la ventana se abre igual, sin logo
+	public static ImageIcon logo(String archivo, int ancho) {
+		File f = new File("resources/img/" + archivo);
+		if (!f.exists()) {
+			return null;
+		}
+		ImageIcon icono = new ImageIcon(f.getPath());
+		int alto = icono.getIconHeight() * ancho / icono.getIconWidth();
+		Image img = icono.getImage().getScaledInstance(ancho, alto, Image.SCALE_SMOOTH);
+		return new ImageIcon(img);
+	}
+	
+	//Icono de la ventana
+
+	public static void ponerIcono(JFrame ventana) {
+		File f = new File("resources/img/pacha_icono.png");
+		if (f.exists()) {
+			ventana.setIconImage(new ImageIcon(f.getPath()).getImage());
+		}
 	}
 
 	// Renderer de filas alternas 

@@ -280,5 +280,8 @@ public class VentanaEmpleados extends JFrame {
 			}
 			return c;
 		}
+		
+		//HE SIDO ASISTIDO CON LA IA PARA SER MAS EFICIENTE Y DEJAR VISUALMENTE MEJOR ESTE VENTANA A LA HORA DE IMPLEMENTAR LA CLASE TEMA ( UNAI)
+
 	}
 }

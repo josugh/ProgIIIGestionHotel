@@ -2,6 +2,7 @@ package gui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Window;
@@ -34,6 +35,7 @@ public class VentanaPrincipal extends JFrame {
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 		getContentPane().setBackground(Tema.FONDO); 
+		Tema.ponerIcono(this); // cerezas como icono de la ventana
 
 		JLabel lblBienvenida = new JLabel("Bienvenido/a, " + empleado.getNombre() + " (" + empleado.getTipo() + ")", SwingConstants.CENTER);
 		lblBienvenida.setFont(Tema.TITULO);
@@ -41,6 +43,8 @@ public class VentanaPrincipal extends JFrame {
 		lblBienvenida.setOpaque(true); 
 		lblBienvenida.setBackground(Tema.PRIMARIO); 
 		lblBienvenida.setForeground(Color.WHITE); 
+		lblBienvenida.setIcon(Tema.logo("pacha_logo_blanco.png", 110)); // LOGO a la izquierda del texto
+		lblBienvenida.setIconTextGap(20);
 
 		JPanel panelResumen = new JPanel(new GridLayout(1, 4, 10, 10));
 		panelResumen.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(15, 15, 0, 15), BorderFactory.createTitledBorder("Resumen de habitaciones"))); // TEMA: margen a los lados
@@ -68,7 +72,7 @@ public class VentanaPrincipal extends JFrame {
 		JButton btnReservas = Tema.boton("Reservas", Tema.PRIMARIO); 
 		JButton btnCheckInOut = Tema.boton("Check-in / Check-out", Tema.PRIMARIO); 
 		JButton btnFacturacion = Tema.boton("Facturación", Tema.PRIMARIO);
-		JButton btnCerrarSesion = Tema.boton("Cerrar sesión", Tema.PELIGRO); 
+		JButton btnCerrarSesion = Tema.botonContorno("Cerrar sesión", Tema.PRIMARIO); 
 		panelBotones.add(btnHabitaciones);
 		panelBotones.add(btnClientes);
 		panelBotones.add(btnReservas);
@@ -82,10 +86,13 @@ public class VentanaPrincipal extends JFrame {
 			btnEmpleados.addActionListener(e -> new VentanaEmpleados(hotel.getEmpleados(), empleado));
 		}
 
-		panelBotones.add(btnCerrarSesion);
-
 		add(panelArriba, BorderLayout.NORTH);
 		add(panelBotones, BorderLayout.CENTER);
+
+		JPanel panelSur = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 10));
+		panelSur.setOpaque(false);
+		panelSur.add(btnCerrarSesion);
+		add(panelSur, BorderLayout.SOUTH);
 
 		btnHabitaciones.addActionListener(e -> new PanelHabitaciones(hotel, empleado).setVisible(true));
 		btnClientes.addActionListener(e -> new VentanaClientes(hotel.getClientes()).setVisible(true));
@@ -163,4 +170,7 @@ public class VentanaPrincipal extends JFrame {
 			System.exit(0);
 		}
 	}
+	
+	
+	//HE SIDO ASISTIDO CON LA IA PARA SER MAS EFICIENTE Y DEJAR VISUALMENTE MEJOR ESTE VENTANA A LA HORA DE IMPLEMENTAR LA CLASE TEMA ( UNAI)
 }
