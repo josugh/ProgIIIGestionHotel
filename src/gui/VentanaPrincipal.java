@@ -78,8 +78,8 @@ public class VentanaPrincipal extends JFrame implements Refrescable {
 		}
 		btnCerrarSesion.setFont(Estilo.fuente(Font.PLAIN, 14));
 
-		panelResumen.add(panelArriba, BorderLayout.NORTH);
-		panelResumen.add(panelBotones, BorderLayout.CENTER);
+		add(panelArriba, BorderLayout.NORTH);
+		add(panelBotones, BorderLayout.CENTER);
 
 		btnHabitaciones.addActionListener(e -> new PanelHabitaciones(hotel, empleado).setVisible(true));
 		btnClientes.addActionListener(e -> new VentanaClientes(hotel.getClientes()).setVisible(true));
