@@ -79,6 +79,25 @@ public class EmpleadoDAO {
             ps.executeUpdate();
         }
     }
+    
+
+    // Eliminar un empleado por su id
+    public static void eliminarEmpleado(int idEmpleado)
+            throws SQLException {
+
+        String sql = "DELETE FROM empleados WHERE idEmpleado = ?";
+
+        try (Connection conexion = ConexionSQLite.conectar();
+             PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            ps.setInt(1, idEmpleado);
+
+            ps.executeUpdate();
+        }
+    }
+    
+    
+    
 
     // Comprobar si ya existe un usuario 
     public static boolean existeUsuario(String usuario)
@@ -98,8 +117,8 @@ public class EmpleadoDAO {
     }
 
     // Login contra la BD (equivale a logInUser, pero comparando hashes)
-    public static Empleado login(String usuario, String password)
-            throws SQLException {
+    public static Empleado login(String usuario, String password) 
+    		throws SQLException {
 
         String sql = "SELECT * FROM empleados WHERE usuario = ? AND passwordHash = ?";
 

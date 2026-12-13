@@ -98,11 +98,13 @@ public class VentanaEmpleados extends JFrame {
 		panelBotones.setOpaque(false); 
 		JButton btnAlta = Tema.boton("Dar de alta", Tema.PRIMARIO); 
 		JButton btnModificar = Tema.boton("Modificar", Tema.PRIMARIO); 
+		JButton btnEliminar = Tema.boton("Eliminar", Tema.PELIGRO); 
 		
 		JButton btnLimpiar = Tema.boton("Limpiar", Tema.SECUNDARIO); 
 		JButton btnVolver = Tema.boton("Volver", Tema.SECUNDARIO); 
 		panelBotones.add(btnAlta);
 		panelBotones.add(btnModificar);
+		panelBotones.add(btnEliminar);
 		panelBotones.add(btnLimpiar);
 		panelBotones.add(btnVolver);
 
@@ -116,6 +118,7 @@ public class VentanaEmpleados extends JFrame {
 		//EVENTOS
 		btnAlta.addActionListener(e -> darDeAlta());
 		btnModificar.addActionListener(e -> modificar());
+		btnEliminar.addActionListener(e -> eliminar());
 		
 		btnLimpiar.addActionListener(e -> limpiarFormulario());
 		
@@ -224,6 +227,32 @@ public class VentanaEmpleados extends JFrame {
 		if (!password.isEmpty()) {
 			e.setPassword(password);
 		}
+		mostrarEmpleados();
+		limpiarFormulario();
+	}
+
+	private void eliminar() {
+		Empleado e = getSeleccionado();
+		if (e == null) {
+			JOptionPane.showMessageDialog(this, "Selecciona un empleado de la tabla.", "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		if (e == empleadoActual) {
+			JOptionPane.showMessageDialog(this, "No puedes eliminarte a ti mismo.", "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		int respuesta = JOptionPane.showConfirmDialog(this, "¿Seguro que quieres eliminar a " + e.getNombre() + "?", "Confirmar", JOptionPane.YES_NO_OPTION);
+		if (respuesta != JOptionPane.YES_OPTION) {
+			return;
+		}
+
+		try {
+			EmpleadoDAO.eliminarEmpleado(e.getIdEmpleado());
+		} catch (SQLException ex) {
+			JOptionPane.showMessageDialog(this, "No se ha podido eliminar el empleado: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		empleados.remove(e);
 		mostrarEmpleados();
 		limpiarFormulario();
 	}
