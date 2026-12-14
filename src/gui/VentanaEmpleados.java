@@ -1,6 +1,8 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
@@ -10,13 +12,14 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 
 import db.EmpleadoDAO;
@@ -42,9 +45,11 @@ public class VentanaEmpleados extends JFrame {
 		this.empleadoActual = empleadoActual;
 
 		setTitle("Gestión Hotel - Empleados");
-		setSize(650, 450);
+		setSize(700, 580); 
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+		getContentPane().setBackground(Tema.FONDO); 
+		add(Tema.cabecera("Empleados", "Alta, modificación y consulta del personal del hotel"), BorderLayout.NORTH);
 
 		String[] columnas = { "ID", "Nombre", "Usuario", "Tipo" };
 		modeloTabla = new DefaultTableModel(columnas, 0) {
@@ -56,37 +61,65 @@ public class VentanaEmpleados extends JFrame {
 			}
 		};
 		tablaEmpleados = new JTable(modeloTabla);
-		tablaEmpleados.setRowHeight(25);
 		tablaEmpleados.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		add(new JScrollPane(tablaEmpleados), BorderLayout.CENTER);
+		JScrollPane scrollTabla = new JScrollPane(tablaEmpleados); 
+		Tema.estilizarTabla(tablaEmpleados, scrollTabla); 
+		tablaEmpleados.getColumnModel().getColumn(0).setMaxWidth(60); 
+		tablaEmpleados.getColumnModel().getColumn(3).setCellRenderer(new RendererTipo());
+		JPanel panelTabla = new JPanel(new BorderLayout()); 
+		panelTabla.setBackground(Tema.FONDO); 
+		panelTabla.setBorder(BorderFactory.createEmptyBorder(12, 15, 8, 15)); 
+		panelTabla.add(scrollTabla, BorderLayout.CENTER); 
+		add(panelTabla, BorderLayout.CENTER); 
 
-		JPanel panelFormulario = new JPanel(new GridLayout(4, 2, 5, 5));
-		panelFormulario.setBorder(BorderFactory.createTitledBorder("Datos del empleado"));
-		panelFormulario.add(new JLabel("Nombre:"));
+		//PANEL ABAJO -> FORMULARIO
+		JPanel panelFormulario = new JPanel(new GridLayout(4, 2, 10, 8)); 
+		panelFormulario.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Datos del empleado"), BorderFactory.createEmptyBorder(6, 10, 8, 10))); // TEMA: margen interior
+		panelFormulario.setBackground(Color.WHITE);
+		Tema.estilizarCampo(textoNombre); 
+		Tema.estilizarCampo(textoUsuario);
+		Tema.estilizarCampo(textoPassword); 
+		comboTipo.setFont(Tema.NORMAL); 
+		comboTipo.setBackground(Color.WHITE); 
+		panelFormulario.add(Tema.etiqueta("Nombre:")); 
 		panelFormulario.add(textoNombre);
-		panelFormulario.add(new JLabel("Usuario:"));
+		panelFormulario.add(Tema.etiqueta("Usuario:")); 
 		panelFormulario.add(textoUsuario);
-		panelFormulario.add(new JLabel("Contraseña:"));
+		panelFormulario.add(Tema.etiqueta("Contraseña:")); 
 		panelFormulario.add(textoPassword);
-		panelFormulario.add(new JLabel("Tipo:"));
+		panelFormulario.add(Tema.etiqueta("Tipo:")); 
 		panelFormulario.add(comboTipo);
 
 		JPanel panelBotones = new JPanel(new FlowLayout());
-		JButton btnAlta = new JButton("Dar de alta");
-		JButton btnModificar = new JButton("Modificar");
-		JButton btnLimpiar = new JButton("Limpiar");
+		panelBotones.setOpaque(false); 
+		JButton btnAlta = Tema.boton("Dar de alta", Tema.PRIMARIO); 
+		JButton btnModificar = Tema.boton("Modificar", Tema.PRIMARIO); 
+		JButton btnEliminar = Tema.boton("Eliminar", Tema.PELIGRO); 
+		
+		JButton btnLimpiar = Tema.boton("Limpiar", Tema.SECUNDARIO); 
+		JButton btnVolver = Tema.boton("Volver", Tema.SECUNDARIO); 
 		panelBotones.add(btnAlta);
 		panelBotones.add(btnModificar);
+		panelBotones.add(btnEliminar);
 		panelBotones.add(btnLimpiar);
+		panelBotones.add(btnVolver);
 
 		JPanel panelAbajo = new JPanel(new BorderLayout());
+		panelAbajo.setBackground(Tema.FONDO); // TEMA
+		panelAbajo.setBorder(BorderFactory.createEmptyBorder(0, 15, 10, 15)); 
 		panelAbajo.add(panelFormulario, BorderLayout.CENTER);
 		panelAbajo.add(panelBotones, BorderLayout.SOUTH);
 		add(panelAbajo, BorderLayout.SOUTH);
 
 		btnAlta.addActionListener(e -> darDeAlta());
 		btnModificar.addActionListener(e -> modificar());
+		btnEliminar.addActionListener(e -> eliminar());
+		
 		btnLimpiar.addActionListener(e -> limpiarFormulario());
+		
+		btnVolver.addActionListener(e -> dispose());  //AYUDADDO POR LA IA    
+		//setVisible(false) /Solo la esconde; sigue ocupando recursos
+		// Al seleccionar una fila se cargan sus datos en el formulario 
 		tablaEmpleados.getSelectionModel().addListSelectionListener(e -> {
 			if (!e.getValueIsAdjusting()) {
 				cargarSeleccionado();
@@ -135,7 +168,7 @@ public class VentanaEmpleados extends JFrame {
 		try {
 			EmpleadoDAO.insertarEmpleado(nuevo);
 		} catch (SQLException ex) {
-			Estilo.error(this, "No se ha podido guardar el empleado: " + ex.getMessage());
+			JOptionPane.showMessageDialog(this, "No se ha podido guardar el empleado: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
 		empleados.add(nuevo);
@@ -166,37 +199,47 @@ public class VentanaEmpleados extends JFrame {
 			Estilo.error(this, "No puedes cambiar tu propio tipo de empleado.");
 			return;
 		}
-		String nombreAntes = e.getNombre();
-		String usuarioAntes = e.getUsuario();
-		String hashAntes = e.getPasswordHash();
-		TipoEmpleado tipoAntes = e.getTipo();
+		// si la contraseña se deja vacía, se mantiene la que tenía
+		String nuevoHash = password.isEmpty() ? e.getPasswordHash() : Empleado.hashear(password);
+
+		try {
+			EmpleadoDAO.modificarEmpleado(e.getIdEmpleado(), nombre, usuario, nuevoHash, tipo);
+		} catch (SQLException ex) {
+			JOptionPane.showMessageDialog(this, "No se ha podido modificar el empleado: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
 		e.setNombre(nombre);
 		e.setUsuario(usuario);
 		e.setTipo(tipo);
-		if (!password.isEmpty()) {
-			e.setPassword(password);
-		}
-		try {
-			EmpleadoDAO.modificarEmpleado(e);
-		} catch (SQLException ex) {
-			e.setNombre(nombreAntes);
-			e.setUsuario(usuarioAntes);
-			e.setPasswordHash(hashAntes);
-			e.setTipo(tipoAntes);
-			Estilo.error(this, "No se ha podido guardar el empleado: " + ex.getMessage());
-			return;
-		}
+		e.setPasswordHash(nuevoHash);
 		mostrarEmpleados();
 		limpiarFormulario();
 	}
 
-	//Vaciar el formulario y quitar la selección de la tabla
-	private void limpiarFormulario() {
-		tablaEmpleados.clearSelection();
-		textoNombre.setText("");
-		textoUsuario.setText("");
-		textoPassword.setText("");
-		comboTipo.setSelectedIndex(0);
+	private void eliminar() {
+		Empleado e = getSeleccionado();
+		if (e == null) {
+			JOptionPane.showMessageDialog(this, "Selecciona un empleado de la tabla.", "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		if (e == empleadoActual) {
+			JOptionPane.showMessageDialog(this, "No puedes eliminarte a ti mismo.", "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		int respuesta = JOptionPane.showConfirmDialog(this, "¿Seguro que quieres eliminar a " + e.getNombre() + "?", "Confirmar", JOptionPane.YES_NO_OPTION);
+		if (respuesta != JOptionPane.YES_OPTION) {
+			return;
+		}
+
+		try {
+			EmpleadoDAO.eliminarEmpleado(e.getIdEmpleado());
+		} catch (SQLException ex) {
+			JOptionPane.showMessageDialog(this, "No se ha podido eliminar el empleado: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+			return;
+		}
+		empleados.remove(e);
+		mostrarEmpleados();
+		limpiarFormulario();
 	}
 
 	//Devolver el empleado seleccionado en la tabla, o null
@@ -225,5 +268,43 @@ public class VentanaEmpleados extends JFrame {
 			max = Math.max(max, e.getIdEmpleado());
 		}
 		return max + 1;
+	}
+
+	private void limpiarFormulario() {
+		tablaEmpleados.clearSelection();
+		textoNombre.setText("");
+		textoUsuario.setText("");
+		textoPassword.setText("");
+		comboTipo.setSelectedIndex(0);
+	}
+
+	// RENDERER TEMA->  (gerencia dorado, administración burdeos claro, recepción gris)
+	private static class RendererTipo extends Tema.RendererFilas {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+			Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+			setHorizontalAlignment(SwingConstants.CENTER);
+			setFont(Tema.NEGRITA);
+			if (!isSelected && value instanceof TipoEmpleado) {
+				switch ((TipoEmpleado) value) {
+				case GERENCIA:
+					c.setBackground(new Color(250, 236, 190));
+					break;
+				case ADMINISTRACION:
+					c.setBackground(new Color(240, 220, 224));
+					break;
+				default:
+					c.setBackground(Estilo.GRIS);
+					break;
+				}
+			}
+			return c;
+		}
+		
+		//HE SIDO ASISTIDO CON LA IA PARA SER MAS EFICIENTE Y DEJAR VISUALMENTE MEJOR ESTE VENTANA A LA HORA DE IMPLEMENTAR LA CLASE TEMA ( UNAI)
+
 	}
 }

@@ -20,7 +20,14 @@ public class Empleado {
 		this.tipo = tipo;
 	}
 
-	//Convierte la contraseña en un hash SHA-256 AYUDADO POR LA IA(UNAI)
+	// Crea un empleado leído de la BD allí ya está el hash
+	public static Empleado desdeBD(int idEmpleado, String nombre, String usuario, String passwordHash, TipoEmpleado tipo) {
+		Empleado e = new Empleado(idEmpleado, nombre, usuario, "", tipo);
+		e.passwordHash = passwordHash;
+		return e;
+	}
+
+	// Convierte la contraseña en un hash SHA-256 AYUDADO POR LA IA(UNAI)
 	public static String hashear(String password) {
 		try {
 			MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -74,7 +81,7 @@ public class Empleado {
 	public void setPassword(String password) {
 		this.passwordHash = hashear(password);
 	}
-	
+
 	public void setPasswordHash(String passwordHash) {
 		this.passwordHash = passwordHash;
 	}

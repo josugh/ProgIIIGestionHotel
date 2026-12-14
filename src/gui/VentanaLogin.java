@@ -1,6 +1,8 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 
@@ -33,40 +35,67 @@ public class VentanaLogin extends JFrame {
 	public VentanaLogin(Hotel hotel) {
 		this.hotel = hotel;
 		setTitle("Gestión Hotel - Login");
-		setSize(420, 320);
+		setSize(420, 480); 
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(EXIT_ON_CLOSE);
 		setResizable(false);
+		getContentPane().setBackground(Tema.FONDO); 
+		Tema.ponerIcono(this); // cerezas como icono de la ventana
 
-		add(Estilo.cabecera("Gestión Hotel", "Inicia sesión para continuar"), BorderLayout.NORTH);
+		//PANEL TITULO
+		JPanel panelTitulo = new JPanel();
+		panelTitulo.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0));
+		panelTitulo.setBackground(Tema.PRIMARIO);
+		//Label titulo
+		JLabel labelTitulo = new JLabel("HOTEL");
+		labelTitulo.setFont(Tema.TITULO); // TEMA
+		labelTitulo.setForeground(Color.WHITE);
+		panelTitulo.add(labelTitulo);
+		add(panelTitulo, BorderLayout.NORTH);
 
 		JPanel panelLogIn = new JPanel();
 		panelLogIn.setLayout(new BoxLayout(panelLogIn, BoxLayout.Y_AXIS));
-		panelLogIn.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0));
+		panelLogIn.setBackground(Tema.FONDO);
+		panelLogIn.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0)); 
+
+		//PANEL LOGIN -> LOGO (encima de usuario y contraseña)
+		JLabel labelLogo = new JLabel(Tema.logo("pacha_logo.png", 220));
+		labelLogo.setAlignmentX(CENTER_ALIGNMENT);
+		labelLogo.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+		panelLogIn.add(labelLogo);
 
 		JPanel panelUsuario = new JPanel(new FlowLayout(FlowLayout.CENTER));
+		panelUsuario.setOpaque(false);
 		JLabel labelUsuario = new JLabel("Usuario:");
-		labelUsuario.setFont(FUENTE_TEXTO);
+		labelUsuario.setFont(Tema.NEGRITA);
+		labelUsuario.setForeground(Tema.TEXTO);
+		labelUsuario.setPreferredSize(new Dimension(100, 30)); 
 		textoUsuario = new JTextField(15);
+		Tema.estilizarCampo(textoUsuario); 
 		panelUsuario.add(labelUsuario);
 		panelUsuario.add(textoUsuario);
 		panelLogIn.add(panelUsuario);
 
 		JPanel panelPassword = new JPanel(new FlowLayout(FlowLayout.CENTER));
+		panelPassword.setOpaque(false); // TEMA
 		JLabel labelPassword = new JLabel("Contraseña:");
-		labelPassword.setFont(FUENTE_TEXTO);
+		labelPassword.setFont(Tema.NEGRITA);
+		labelPassword.setForeground(Tema.TEXTO); 
+		labelPassword.setPreferredSize(new Dimension(100, 30));
 		textoPassword = new JPasswordField(15);
+		Tema.estilizarCampo(textoPassword); 
 		panelPassword.add(labelPassword);
 		panelPassword.add(textoPassword);
 		panelLogIn.add(panelPassword);
 
 		JPanel panelBoton = new JPanel();
-		botonIniciarSesion = new JButton("Iniciar sesión");
-		Estilo.botonPrincipal(botonIniciarSesion);
+		panelBoton.setOpaque(false);
+		botonIniciarSesion = Tema.boton("Iniciar sesión", Tema.PRIMARIO);
 		panelBoton.add(botonIniciarSesion);
 		panelLogIn.add(panelBoton);
 
 		labelEstado.setFont(FUENTE_TEXTO);
+		labelEstado.setForeground(Tema.TEXTO_SUAVE); 
 		labelEstado.setAlignmentX(CENTER_ALIGNMENT);
 		panelLogIn.add(labelEstado);
 

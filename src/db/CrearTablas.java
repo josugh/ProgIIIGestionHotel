@@ -123,11 +123,11 @@ public class CrearTablas {
 				""";
 
 		try (Connection conexion = ConexionSQLite.conectar(); Statement st = conexion.createStatement()) {
+			st.executeUpdate(sqlEmpleados);
 			st.executeUpdate(sqlClientes);
 			st.executeUpdate(sqlHabitaciones);
-			st.executeUpdate(sqlEmpleados);
-			st.executeUpdate(sqlServicios);
 			st.executeUpdate(sqlReservas);
+			st.executeUpdate(sqlServicios);
 			st.executeUpdate(sqlIncidencias);
 			st.executeUpdate(sqlHistorialTarifas);
 			st.executeUpdate(sqlFacturas);
