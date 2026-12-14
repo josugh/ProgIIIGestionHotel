@@ -298,6 +298,7 @@ public class VentanaClientes extends JFrame implements Refrescable {
 				return;
 			}
 			mostrarClientes();
+			Refrescable.refrescarVentanas(this);
 			Estilo.info(this, "Cliente eliminado correctamente.");
 		}
 	}

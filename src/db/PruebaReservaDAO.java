@@ -34,8 +34,7 @@ public class PruebaReservaDAO {
 
 			//Preparar las listas
 			List<Cliente> clientes = ClienteDAO.obtenerClientes();
-			List<Habitacion> habitaciones = new ArrayList<>();
-			habitaciones.add(habitacion);
+			List<Habitacion> habitaciones = HabitacionesDAO.obtenerHabitaciones();
 
 			//Consultar las reservas
 			System.out.println("\nLISTA DE RESERVAS:");

@@ -109,10 +109,10 @@ public class Factura {
         String texto = "FACTURA HOTEL\n";
         texto += "Numero de factura: " + idFactura + "\n";
         texto += "Fecha: " + fecha + "\n";
-        texto += "Importe habitacion: " + importeHabitacion + " euros\n";
-        texto += "Importe extras: " + importeExtras + " euros\n";
+        texto += "Importe habitación: " + String.format("%.2f €", importeHabitacion) + "\n";
+        texto += "Importe extras: " + String.format("%.2f €", importeExtras) + "\n";
         texto += "Descuento: " + descuento + "%\n";
-        texto += "Total: " + total + " euros\n";
+        texto += "Total: " + String.format("%.2f €", total) + "\n";
         texto += "Pagada: " + (pagada ? "Si" : "No") + "\n";
         return texto;
     }

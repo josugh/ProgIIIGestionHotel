@@ -192,6 +192,9 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 		if (!fechasLibres(r, fecha, r.getFechaSalida())) {
 			return;
 		}
+		LocalDate entradaAntes = r.getFechaEntrada();
+		int huespedesAntes = r.getNumeroHuespedes();
+		EstadoHabitacion estadoAntes = h.getEstado();
 		r.modificarFechas(fecha, r.getFechaSalida());
 		r.setNumeroHuespedes(huespedes);
 		r.setEstadoReserva(EstadoReserva.EN_CURSO);
@@ -200,7 +203,12 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 			ReservaDAO.modificarReserva(r);
 			HabitacionesDAO.guardarEstado(h);
 		} catch (SQLException e) {
+			r.modificarFechas(entradaAntes, r.getFechaSalida());
+			r.setNumeroHuespedes(huespedesAntes);
+			r.setEstadoReserva(EstadoReserva.CONFIRMADA);
+			h.cambiarEstado(estadoAntes);
 			Estilo.error(this, "No se ha podido guardar el check-in: " + e.getMessage());
+			return;
 		}
 		Estilo.info(this, "Check-in hecho en la habitación " + h.getNumero() + ".");
 		cargarReservas();
@@ -224,6 +232,7 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 			return;
 		}
 		Habitacion h = r.getHabitacion();
+		LocalDate salidaAntes = r.getFechaSalida();
 		r.modificarFechas(r.getFechaEntrada(), fecha);
 		r.setEstadoReserva(EstadoReserva.FINALIZADA);
 		Factura factura = r.generarFactura();
@@ -231,7 +240,11 @@ public class VentanaCheckInOut extends JFrame implements Refrescable {
 			ReservaDAO.modificarReserva(r);
 			FacturaDAO.insertarFactura(factura);
 		} catch (SQLException e) {
+			r.modificarFechas(r.getFechaEntrada(), salidaAntes);
+			r.setEstadoReserva(EstadoReserva.EN_CURSO);
+			r.setFactura(null);
 			Estilo.error(this, "No se ha podido guardar el check-out: " + e.getMessage());
+			return;
 		}
 		PanelHabitaciones.iniciarLimpieza(h, reservas);
 		Estilo.info(this, "Check-out hecho.\nNoches: " + r.calcularNoches() + "\nTotal factura: " + Estilo.euros(factura.getTotal()));

@@ -1,8 +1,12 @@
 /bin/
 
-# Base de datos local
+#Base de datos local
 hotel.db
 hotel.db-journal
 hotel.db-wal
 hotel.db-shm
 /logs/
+
+#Ficheros que genera la aplicación al exportar
+/exportaciones/
+/facturas/
