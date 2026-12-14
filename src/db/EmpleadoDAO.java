@@ -10,7 +10,6 @@ import java.util.List;
 import domain.Empleado;
 import domain.TipoEmpleado;
 
-
 public class EmpleadoDAO {
 
     // Insertar un empleado (se guarda el hash, nunca la contraseña en claro)
@@ -56,6 +55,23 @@ public class EmpleadoDAO {
         return empleados;
     }
 
+    // Buscar un empleado por su usuario (lo usa Hotel.iniciarSesion)
+    public static Empleado buscarPorUsuario(String usuario)
+            throws SQLException {
+
+        String sql = "SELECT * FROM empleados WHERE usuario = ?";
+
+        try (Connection conexion = ConexionSQLite.conectar();
+             PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            ps.setString(1, usuario);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? leerEmpleado(rs) : null;
+            }
+        }
+    }
+
     // Modificar un empleado existente
     public static void modificarEmpleado(int idEmpleado, String nombre,
             String usuario, String passwordHash, TipoEmpleado tipo)
@@ -79,7 +95,14 @@ public class EmpleadoDAO {
             ps.executeUpdate();
         }
     }
-    
+
+    // Modificar un empleado a partir del objeto (lo usa VentanaEmpleados)
+    public static void modificarEmpleado(Empleado empleado)
+            throws SQLException {
+
+        modificarEmpleado(empleado.getIdEmpleado(), empleado.getNombre(),
+                empleado.getUsuario(), empleado.getPasswordHash(), empleado.getTipo());
+    }
 
     // Eliminar un empleado por su id
     public static void eliminarEmpleado(int idEmpleado)
@@ -95,11 +118,8 @@ public class EmpleadoDAO {
             ps.executeUpdate();
         }
     }
-    
-    
-    
 
-    // Comprobar si ya existe un usuario 
+    // Comprobar si ya existe un usuario
     public static boolean existeUsuario(String usuario)
             throws SQLException {
 
@@ -117,8 +137,8 @@ public class EmpleadoDAO {
     }
 
     // Login contra la BD (equivale a logInUser, pero comparando hashes)
-    public static Empleado login(String usuario, String password) 
-    		throws SQLException {
+    public static Empleado login(String usuario, String password)
+            throws SQLException {
 
         String sql = "SELECT * FROM empleados WHERE usuario = ? AND passwordHash = ?";
 
@@ -146,7 +166,7 @@ public class EmpleadoDAO {
         insertarEmpleado(new Empleado(2, "Recepción", "recepcion", "1234", TipoEmpleado.RECEPCION));
     }
 
-    // Convierte la fila actual del ResultSet en un Empleado
+        // Convierte la fila actual del ResultSet en un Empleado
     private static Empleado leerEmpleado(ResultSet rs)
             throws SQLException {
 

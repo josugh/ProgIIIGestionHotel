@@ -11,7 +11,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
@@ -24,14 +23,15 @@ import domain.Hotel;
 public class VentanaLogin extends JFrame {
 
 	private static final long serialVersionUID = 1L;
-	private static final Font FUENTE_TEXTO = new Font("Arial", Font.PLAIN, 14);
-	
+	private static final Font FUENTE_TEXTO = Estilo.fuente(Font.PLAIN, 14);
+	private Hotel hotel;
 	private JTextField textoUsuario;
 	private JPasswordField textoPassword;
 	private JButton botonIniciarSesion;
 	private JLabel labelEstado = new JLabel(" ", SwingConstants.CENTER);
-	private Hotel hotel;
 
+	//Crear la ventana de login con la cabecera, los campos y el botón
+	@SuppressWarnings("unused")
 	public VentanaLogin(Hotel hotel) {
 		this.hotel = hotel;
 		setTitle("Gestión Hotel - Login");
@@ -42,8 +42,6 @@ public class VentanaLogin extends JFrame {
 		getContentPane().setBackground(Tema.FONDO); 
 		Tema.ponerIcono(this); // cerezas como icono de la ventana
 
-		
-		
 		//PANEL TITULO
 		JPanel panelTitulo = new JPanel();
 		panelTitulo.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0));
@@ -55,8 +53,6 @@ public class VentanaLogin extends JFrame {
 		panelTitulo.add(labelTitulo);
 		add(panelTitulo, BorderLayout.NORTH);
 
-
-		//PANEL LOGIN (para usuario y contraseña
 		JPanel panelLogIn = new JPanel();
 		panelLogIn.setLayout(new BoxLayout(panelLogIn, BoxLayout.Y_AXIS));
 		panelLogIn.setBackground(Tema.FONDO);
@@ -68,8 +64,6 @@ public class VentanaLogin extends JFrame {
 		labelLogo.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
 		panelLogIn.add(labelLogo);
 
-
-		//PANEL LOGIN -> PANEL USUARIO
 		JPanel panelUsuario = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		panelUsuario.setOpaque(false);
 		JLabel labelUsuario = new JLabel("Usuario:");
@@ -78,13 +72,10 @@ public class VentanaLogin extends JFrame {
 		labelUsuario.setPreferredSize(new Dimension(100, 30)); 
 		textoUsuario = new JTextField(15);
 		Tema.estilizarCampo(textoUsuario); 
-
 		panelUsuario.add(labelUsuario);
 		panelUsuario.add(textoUsuario);
 		panelLogIn.add(panelUsuario);
 
-
-		//PANEL LOGIN -> PANEL CONTRASEÑA
 		JPanel panelPassword = new JPanel(new FlowLayout(FlowLayout.CENTER));
 		panelPassword.setOpaque(false); // TEMA
 		JLabel labelPassword = new JLabel("Contraseña:");
@@ -93,20 +84,16 @@ public class VentanaLogin extends JFrame {
 		labelPassword.setPreferredSize(new Dimension(100, 30));
 		textoPassword = new JPasswordField(15);
 		Tema.estilizarCampo(textoPassword); 
-
 		panelPassword.add(labelPassword);
 		panelPassword.add(textoPassword);
 		panelLogIn.add(panelPassword);
 
-
-		//PANEL LOGIN -> BOTON PARA INICIAR SESION
 		JPanel panelBoton = new JPanel();
 		panelBoton.setOpaque(false);
 		botonIniciarSesion = Tema.boton("Iniciar sesión", Tema.PRIMARIO);
 		panelBoton.add(botonIniciarSesion);
 		panelLogIn.add(panelBoton);
 
-		//PANEL LOGIN -> MENSAJE DE ESTADO ("Comprobando...")
 		labelEstado.setFont(FUENTE_TEXTO);
 		labelEstado.setForeground(Tema.TEXTO_SUAVE); 
 		labelEstado.setAlignmentX(CENTER_ALIGNMENT);
@@ -117,35 +104,28 @@ public class VentanaLogin extends JFrame {
 		botonIniciarSesion.addActionListener(e -> iniciarSesion());
 		textoPassword.addActionListener(e -> iniciarSesion());
 
-
 		setVisible(true);
 	}
 
+	//Comprobar el usuario y la contraseña en un hilo aparte para que la ventana no se congele
 	private void iniciarSesion() {
 		String usuario = textoUsuario.getText().trim();
 		String password = new String(textoPassword.getPassword());
 		if (usuario.isEmpty() || password.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "Introduce el usuario y la contraseña.", "Error", JOptionPane.ERROR_MESSAGE);
+			Estilo.error(this, "Introduce el usuario y la contraseña.");
 			return;
 		}
 
 		activarFormulario(false);
 		labelEstado.setText("Comprobando credenciales...");
 
-		//la comprobación  fuera del hilo de Swing para que la ventana no se congele
 		Thread hiloLogin = new Thread(() -> {
-			try {
-				Thread.sleep(1000); // simula el tiempo de consultar la BD
-			} catch (InterruptedException e) {
-				return;
-			}
 			Empleado empleado = hotel.iniciarSesion(usuario, password);
-
 			SwingUtilities.invokeLater(() -> {
 				if (empleado == null) {
 					labelEstado.setText(" ");
 					activarFormulario(true);
-					JOptionPane.showMessageDialog(this, "Usuario o contraseña incorrectos.", "Error", JOptionPane.ERROR_MESSAGE);
+					Estilo.error(this, "Usuario o contraseña incorrectos.");
 					textoPassword.setText("");
 					textoPassword.requestFocus();
 				} else {
@@ -154,14 +134,14 @@ public class VentanaLogin extends JFrame {
 				}
 			});
 		});
-		hiloLogin.setDaemon(true);   //IA
+		hiloLogin.setDaemon(true); //IA
 		hiloLogin.start();
 	}
 
+	//Activar o desactivar los campos y el botón mientras se comprueba el login
 	private void activarFormulario(boolean activo) {
 		textoUsuario.setEnabled(activo);
 		textoPassword.setEnabled(activo);
 		botonIniciarSesion.setEnabled(activo);
 	}
-
 }

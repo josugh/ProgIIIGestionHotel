@@ -16,7 +16,7 @@ public class Empleado {
 		this.idEmpleado = idEmpleado;
 		this.nombre = nombre;
 		this.usuario = usuario;
-		this.passwordHash = hashear(password); // nunca se guarda la contraseña en claro IA(UNAI)
+		this.passwordHash = hashear(password); //Nunca se guarda la contraseña en claro IA(UNAI)
 		this.tipo = tipo;
 	}
 
@@ -80,6 +80,10 @@ public class Empleado {
 
 	public void setPassword(String password) {
 		this.passwordHash = hashear(password);
+	}
+
+	public void setPasswordHash(String passwordHash) {
+		this.passwordHash = passwordHash;
 	}
 
 	public TipoEmpleado getTipo() {

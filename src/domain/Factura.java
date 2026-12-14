@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 public class Factura {
 
-    // Atributos de la factura
+    //Atributos de la factura
     private int idFactura;
     private Reserva reserva;
     private LocalDate fecha;
@@ -14,11 +14,8 @@ public class Factura {
     private double total;
     private boolean pagada;
 
-    // Constructor
-    public Factura(int idFactura, Reserva reserva, LocalDate fecha,
-            double importeHabitacion, double importeExtras,
-            double descuento) {
-
+    //Constructor
+    public Factura(int idFactura, Reserva reserva, LocalDate fecha, double importeHabitacion, double importeExtras, double descuento) {
         this.idFactura = idFactura;
         this.reserva = reserva;
         this.fecha = fecha;
@@ -26,11 +23,10 @@ public class Factura {
         this.importeExtras = importeExtras;
         this.descuento = descuento;
         this.pagada = false;
-
         calcularTotal();
     }
 
-    // Getters y setters
+    //Getters y setters
     public int getIdFactura() {
         return idFactura;
     }
@@ -93,14 +89,14 @@ public class Factura {
         this.pagada = pagada;
     }
 
-    // Calcula el total de la factura
+    //Calcula el total de la factura
     public double calcularTotal() {
         double subtotal = importeHabitacion + importeExtras;
         total = subtotal - (subtotal * descuento / 100);
         return total;
     }
 
-    // Aplica un descuento en porcentaje
+    //Aplica un descuento en porcentaje
     public void aplicarDescuento(double porcentaje) {
         if (porcentaje >= 0 && porcentaje <= 100) {
             this.descuento = porcentaje;
@@ -108,7 +104,7 @@ public class Factura {
         }
     }
 
-    // Genera un texto con los datos de la factura
+    //Genera un texto con los datos de la factura
     public String generarTextoFactura() {
         String texto = "FACTURA HOTEL\n";
         texto += "Numero de factura: " + idFactura + "\n";
@@ -118,7 +114,6 @@ public class Factura {
         texto += "Descuento: " + descuento + "%\n";
         texto += "Total: " + total + " euros\n";
         texto += "Pagada: " + (pagada ? "Si" : "No") + "\n";
-
         return texto;
     }
 

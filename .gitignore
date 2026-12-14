@@ -5,3 +5,4 @@ hotel.db
 hotel.db-journal
 hotel.db-wal
 hotel.db-shm
+/logs/
